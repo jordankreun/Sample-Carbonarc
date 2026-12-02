@@ -117,7 +117,7 @@ export default function App() {
   const ranged = Object.keys(rangeQuery(range)).length > 0;
 
   return (
-    <main className={view.mode === 'matrix' ? 'app wide' : 'app'}>
+    <main className="app">
       <header className="page-header">
         <h1>Tasks</h1>
         <DateRangeBar range={range} onChange={setRange} />

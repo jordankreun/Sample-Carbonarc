@@ -265,3 +265,8 @@ SQLite migration adds the column and backfills it from `due_date`. Known limitat
 
 **Deferred to a next step (Jordan):** search operators for titles and custom fields: contains, does not contain, equals, starts with (and possibly numeric greater/less than once fields are typed, D-24). Planned shape: `?where=<field>:<op>:<value>` (repeatable, `field` = `title` or a custom field name) with a small "Add condition" builder in the UI. Not built because it needs a query grammar, URL encoding rules and a builder UI, which doesn't fit before the freeze.
 
+## D-30. One page width for list and matrix; mobile/PWA as a next step — Applied (Jordan, 2026-12-02)
+
+- **Width:** the list and the matrix now share one max width (1000 px) on desktop, so switching views no longer makes the page jump. The matrix still fits two quadrants side by side; the list gets more room for task actions.
+- **Next step (deferred by Jordan): mobile readiness and a personal web app on the phone.** Today the layout wraps at phone width but isn't tuned for touch. Plan: phone-first spacing and a single-column matrix under ~600 px; a web app manifest and service worker so it installs to the home screen (PWA); the nginx production build (README next step 2) served over HTTPS with the API on the same origin, plus `STORE=sqlite` so data survives. Offline edits would need a sync queue, which is out of scope for the first version.
+

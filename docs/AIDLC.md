@@ -48,7 +48,8 @@ How to do it properly next time: start Claude Code inside the repository so the 
 | 11:59 | Date range moved to the page header (Jordan) | c3822d8 |
 | 12:08 | Snooze keeps recurring series on schedule (Jordan) | 5607ca2, D-28 |
 | 12:12 | Search over titles and custom values; search operators deferred (Jordan) | d521585, D-29 |
-| 12:15 | Code frozen early by Jordan; docs finalised | this commit |
+| 12:15 | Code frozen early by Jordan; docs finalised | 71b680c |
+| 12:17 | One CSS fix (list and matrix same width); mobile/PWA next step (Jordan) | D-30 |
 
 ## Build and test report
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Final (v5.2, code frozen 12:15 PT). v2 approved by Jordan; v3 to v5.2 changes requested by Jordan (2026-12-02), see notes in §3 |
+| Status | Final (v5.3, code frozen ~12:15 PT, one CSS fix after). v2 approved by Jordan; v3 to v5.2 changes requested by Jordan (2026-12-02), see notes in §3 |
 | Date | 2026-12-02 |
 | Time box | ~2 hours total (started ~11:03 AM PT) |
 | Process | AI-DLC `poc` scope: intent → requirements (this doc) → code generation → build and test |
@@ -45,6 +45,8 @@ Build a small, working, end-to-end task manager that shows how I structure a bac
 
 Requirement priority: **P0** = required by the brief, **P1** = Jordan's added requirements (v2/v3), **P2** = nice-to-have (see §5). (These tags rank requirements; they are not the task field.)
 
+> **v5.3 (2026-12-02, Jordan):** list and matrix share one page width on desktop; mobile/PWA logged as next step N-11 (D-30).
+>
 > **v5.2 (2026-12-02, Jordan):** search box matching title or any custom field value (FR-10g, D-29); richer search operators deferred (N-10).
 >
 > **v5.1 (2026-12-02, Jordan):** snoozing a recurring task moves only that occurrence; the series stays anchored to its `scheduled_date` (new `PUT /tasks/<id>/snooze`, D-28).
@@ -229,6 +231,7 @@ Ordered by Jordan's priority, then value per minute. Each is independent, so we 
 | N-6 ✅ built | SQLite `TaskStore` via `STORE=sqlite` | Data survives restarts | 20 min |
 | N-7 ✅ built | GitHub Actions CI running pytest | | 10 min |
 | N-8 | OpenAPI spec | | 15 min |
+| N-11 (next step, deferred by Jordan) | **Mobile-ready personal web app (PWA)** | Phone layout, manifest, service worker, installable; production build over HTTPS (D-30) | 45 min |
 | N-10 (next step, deferred by Jordan) | **Search operators** | contains, does not contain, equals, starts with, for titles and custom fields (D-29) | 30 min |
 | N-9 (next step, deferred by Jordan) | **Richer recurrence rules** | Every N days/weeks/months, nth weekday of the month (first Monday, second Monday, last Friday), first or last day of the month. See D-25 for the approach | 35 to 40 min |
 

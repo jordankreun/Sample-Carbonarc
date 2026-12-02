@@ -172,7 +172,8 @@ docker-compose.yml
 6. **Typed custom field definitions** (name, type, allowed values), so fields can be filtered by numeric or date ranges.
 7. **Richer recurrence rules** (requested, deferred): every N weeks, the nth weekday of the month (first Monday, last Friday), first or last day of the month. Plan: a small rule object validated by the API, dates computed with `python-dateutil`'s `rrule`, the current `daily`/`weekly`/`monthly` kept as shorthand, and a picker that offers choices worked out from the due date. See DECISIONS D-25.
 8. **Search operators** for titles and custom fields: contains, does not contain, equals, starts with (D-29). Today's search is "contains" only.
-9. TypeScript for the frontend, to type the API shapes.
+9. **Mobile-ready personal web app (PWA):** a responsive layout tuned for phones, a web app manifest and a service worker so it installs to the home screen, plus a production build and HTTPS host so the phone can reach it (D-30).
+10. TypeScript for the frontend, to type the API shapes.
 
 ## How this was built
 
