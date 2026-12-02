@@ -127,7 +127,7 @@ The main assumptions I made:
 
 - **It's a personal task tracker, not a shared one.** I kept it lightweight on purpose. I'm not trying to rebuild Asana, so there are no users, no ownership or multiple owners, and no dependencies between people.
 - **Due dates are fixed dates.** This is task management, not project management. There are no start and end dates, no task dependencies, no waterfalls and no Gantt charts. I treated it as a lightweight punch list, which is also why the Eisenhower matrix fits.
-- **I didn't spend much time on the database, per the brief.** Data is in memory by default, and I added an optional SQLite store (`STORE=sqlite`) so it can survive restarts. Postgres or any other SQL database would plug into the same store interface, so data doesn't have to live in memory and more people could use it later if I build out users and ownership.
+- **I didn't spend much time on the database, per the brief.** Data is in memory by default, and I added an optional SQLite store (`STORE=sqlite`) so it can survive restarts. Any SQL database (Postgres, MySQL, SQL Server and so on) would plug into the same store interface, so data doesn't have to live in memory and more people could use it later if I build out users and ownership.
 - **It's built for a desktop web browser.** I didn't scope or test mobile views. A phone-ready, installable version is listed as a next step.
 
 Smaller details:

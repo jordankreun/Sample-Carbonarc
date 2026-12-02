@@ -322,7 +322,7 @@ Full trade-offs in `docs/DECISIONS.md`.
 - A8. A personal, single-user tracker: no users, ownership, multiple owners or people dependencies (not a shared tool like Asana).
 - A9. Task management, not project management: fixed due dates only; no start/end dates, task dependencies or Gantt charts. A lightweight punch list, which suits the Eisenhower matrix.
 - A10. Desktop browser first; mobile not scoped or tested (next step N-11).
-- A11. Database design kept minimal per the brief: in-memory default, SQLite opt-in; Postgres or any SQL database fits the same `TaskStore` interface.
+- A11. Database design kept minimal per the brief: in-memory default, SQLite opt-in; any SQL database (Postgres, MySQL, SQL Server, etc.) fits the same `TaskStore` interface.
 - A5. Ports 3000 and 5000 are free on the host. (macOS AirPlay Receiver uses 5000; README notes how to free it.)
 
 ## 9. Risks
