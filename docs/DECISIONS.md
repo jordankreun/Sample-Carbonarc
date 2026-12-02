@@ -72,3 +72,15 @@ Matches the sample `curl` (`/tasks/1`). Ids are never reused after delete, so a 
 ## D-10. Lenient input, strict output — Applied
 
 Unknown request fields are ignored; client-sent `id`/`completed` on create are ignored (the server owns them). Response shape is fixed. Alternative: reject unknown fields with 400 (stricter, but more friction).
+
+## D-11. Gunicorn with 1 worker, 4 threads — Applied
+
+The store lives in process memory, so several worker processes would each hold different data (a task created on one wouldn't appear on another). One process with threads keeps a single store; the lock makes the threads safe. A shared database would lift this limit. Alternative: Flask's dev server (simpler, but warns it is not for production).
+
+## D-12. Compose: health check gates the frontend — Applied
+
+`backend` has a health check on `/health`; `frontend` uses `depends_on: condition: service_healthy`, so the UI never starts against an API that isn't up. Cost: a few seconds on startup.
+
+## D-13. Ports configurable via env — Applied
+
+`BACKEND_PORT` / `FRONTEND_PORT` default to 5000 / 3000 as the brief requires, but can be changed if a port is taken (macOS AirPlay uses 5000). CORS origin and the UI's API URL follow those variables automatically.
