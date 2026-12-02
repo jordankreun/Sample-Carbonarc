@@ -319,6 +319,10 @@ Full trade-offs in `docs/DECISIONS.md`.
 - A6. Importance is a yes/no flag, default no (v3; replaced P0–P3).
 - A7. Snooze presets: Tomorrow = today + 1; Next week = next Monday; both in the user's local time zone.
 - A4. Reviewers run Docker Desktop or Docker Engine with Compose v2; `docker-compose` v1 syntax still works with the file.
+- A8. A personal, single-user tracker: no users, ownership, multiple owners or people dependencies (not a shared tool like Asana).
+- A9. Task management, not project management: fixed due dates only; no start/end dates, task dependencies or Gantt charts. A lightweight punch list, which suits the Eisenhower matrix.
+- A10. Desktop browser first; mobile not scoped or tested (next step N-11).
+- A11. Database design kept minimal per the brief: in-memory default, SQLite opt-in; Postgres or any SQL database fits the same `TaskStore` interface.
 - A5. Ports 3000 and 5000 are free on the host. (macOS AirPlay Receiver uses 5000; README notes how to free it.)
 
 ## 9. Risks

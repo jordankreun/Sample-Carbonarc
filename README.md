@@ -123,6 +123,15 @@ docker-compose.yml
 
 ## Assumptions and simplifications
 
+The main assumptions I made:
+
+- **It's a personal task tracker, not a shared one.** I kept it lightweight on purpose. I'm not trying to rebuild Asana, so there are no users, no ownership or multiple owners, and no dependencies between people.
+- **Due dates are fixed dates.** This is task management, not project management. There are no start and end dates, no task dependencies, no waterfalls and no Gantt charts. I treated it as a lightweight punch list, which is also why the Eisenhower matrix fits.
+- **I didn't spend much time on the database, per the brief.** Data is in memory by default, and I added an optional SQLite store (`STORE=sqlite`) so it can survive restarts. Postgres or any other SQL database would plug into the same store interface, so data doesn't have to live in memory and more people could use it later if I build out users and ownership.
+- **It's built for a desktop web browser.** I didn't scope or test mobile views. A phone-ready, installable version is listed as a next step.
+
+Smaller details:
+
 - **In-memory storage by default.** Data lives as long as the backend process; restarting the container clears it. An optional SQLite store (`STORE=sqlite`) implements the same interface. Gunicorn runs **one worker process** with 4 threads, because each process would otherwise have its own copy of the data. A lock in the store makes the threads safe.
 - **Integer ids**, auto-incremented and never reused after a delete, matching `/tasks/1` in the brief.
 - **`created_at`** is added to each task (the three required fields are unchanged), for stable ordering.
@@ -139,7 +148,7 @@ docker-compose.yml
 - **Matrix view:** important = starred; urgent = overdue or due within 2 days (derived from the due date, not stored).
 - **The browser calls the API directly** at `http://localhost:5000`, with CORS allowing `http://localhost:3000`. The browser runs on the host, so it uses the host-mapped port, not the Docker service name.
 - **The frontend container runs the Vite dev server.** Quick to set up; a production build would be served by nginx (see improvements).
-- No auth and no deployment; neither was asked for. Persistence is opt-in only (`STORE=sqlite`).
+- No auth and no deployment; neither was asked for.
 
 ## How did you handle API errors?
 
@@ -170,7 +179,7 @@ docker-compose.yml
 3. **Optimistic updates with rollback** so the UI feels instant, with the existing banner on failure.
 4. **Browser end-to-end tests in CI** (Playwright against the compose stack); CI today runs pytest, Vitest, and a Docker smoke test of the brief's `curl` calls.
 5. **Push filtering and stats into SQL** for the SQLite store, and add migrations.
-6. **Typed custom field definitions** (name, type, allowed values), so fields can be filtered by numeric or date ranges.
+6. **Typed, reusable custom fields.** Field types such as dropdowns and pick lists (for example a task category), and field definitions that are saved once and reused. Today, if one task has the field "client" with the value "Bob", neither the field nor the value is offered on the next task. Typed fields would also allow numeric and date-range filters.
 7. **Richer recurrence rules** (requested, deferred): every N weeks, the nth weekday of the month (first Monday, last Friday), first or last day of the month. Plan: a small rule object validated by the API, dates computed with `python-dateutil`'s `rrule`, the current `daily`/`weekly`/`monthly` kept as shorthand, and a picker that offers choices worked out from the due date. See DECISIONS D-25.
 8. **Search operators** for titles and custom fields: contains, does not contain, equals, starts with (D-29). Today's search is "contains" only.
 9. **Mobile-ready personal web app (PWA):** a responsive layout tuned for phones, a web app manifest and a service worker so it installs to the home screen, plus a production build and HTTPS host so the phone can reach it (D-30).

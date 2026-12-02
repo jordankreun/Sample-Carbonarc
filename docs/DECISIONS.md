@@ -185,7 +185,7 @@ If concurrent editing mattered, I'd add merge semantics plus an `ETag`/`If-Match
 
 **Storage:** in memory, a dict (store hands out deep copies so callers can't mutate stored state). In SQLite, a JSON `TEXT` column, with a one-line migration (`ALTER TABLE ... ADD COLUMN`) for databases created before this.
 
-**Not done (the "next step" answer):** typed field *definitions* (a schema per field: name, type, allowed values, required), filtering and sorting by a custom field, and showing them in stats. Free-form fields come first because they need no schema UI; definitions would come once we know which fields people actually use.
+**Not done (the "next step" answer):** typed, reusable field *definitions* (a schema per field: name, type such as dropdown or pick list, allowed values, required), so a field like "client" and its values (e.g. "Bob") are offered again on the next task, and showing fields in stats. (Filtering and sorting by a custom field were built later, D-27.) Free-form fields come first because they need no schema UI; definitions would come once we know which fields people actually use.
 
 ## D-25. Richer recurrence rules — Deferred (Jordan, 2026-12-02: "put it as a next step feature request")
 
