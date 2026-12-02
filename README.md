@@ -2,7 +2,7 @@
 
 A small task manager: a Flask REST API with an in-memory store, a React (Vite) UI, and Docker Compose to run both.
 
-Beyond the brief: priorities (P0 Immediate to P3 Low), due dates with overdue flags, Markdown descriptions, completed tasks archived (with restore), snooze (tomorrow / next week / pick a date), sorting and filters, stats broken down by priority, and an Eisenhower (urgent / important) matrix view.
+Beyond the brief: priorities (P0 Immediate to P3 Low), due dates with overdue flags, Markdown descriptions, completed tasks archived (with restore), snooze (tomorrow / next week / pick a date), sorting and filters, stats broken down by priority, an Eisenhower (urgent / important) matrix view, and recurring tasks (daily / weekly / monthly).
 
 ![UI screenshot](docs/screenshot.png)
 
@@ -38,7 +38,7 @@ npm run dev                    # http://localhost:3000
 ### Tests
 
 ```bash
-cd backend && pytest           # 61 tests, < 1 s, no Docker or network needed
+cd backend && pytest           # 72 tests, < 1 s, no Docker or network needed
 ```
 
 ## API
@@ -50,8 +50,8 @@ All the brief's routes and sample `curl` calls work unchanged; everything added 
 | GET | `/tasks` | 200, array of tasks | 400 bad query param |
 | POST | `/tasks` | 201, the task, `Location` header | 400 `invalid_json` / `validation_error`, 413, 415 |
 | GET | `/tasks/<id>` | 200, the task | 404 |
-| PATCH | `/tasks/<id>` | 200, the task (any of `title`, `description`, `priority`, `due_date`; `null` clears the due date) | 400, 404 |
-| PUT | `/tasks/<id>/complete` | 200, completes and archives (idempotent) | 404 |
+| PATCH | `/tasks/<id>` | 200, the task (any of `title`, `description`, `priority`, `due_date`, `recurrence`; `null` clears the due date) | 400, 404 |
+| PUT | `/tasks/<id>/complete` | 200, completes and archives (idempotent); for a recurring task also returns `next_task` | 404 |
 | PUT | `/tasks/<id>/incomplete` | 200, restores from the archive | 404 |
 | DELETE | `/tasks/<id>` | 204 | 404 |
 | GET | `/tasks/stats` | 200, totals plus `overdue` and `by_priority` | |
@@ -122,6 +122,7 @@ docker-compose.yml
 - **Due dates are calendar dates** (no time of day). Overdue means due before today and not completed. The UI sends the user's local date so this is right in their time zone.
 - **Snooze** sets a new due date: Tomorrow, Next week (next Monday), or a picked date, computed in the browser's time zone.
 - **Descriptions are Markdown**, up to 2,000 characters, rendered with raw HTML ignored, so a description can't inject script.
+- **Recurring tasks** (`daily`, `weekly`, `monthly`) need a due date. Completing one archives it and creates the next with the due date moved past today; monthly clamps to month end.
 - **Matrix view:** important = P0 or P1; urgent = overdue or due within 2 days. Both are derived, not stored.
 - **The browser calls the API directly** at `http://localhost:5000`, with CORS allowing `http://localhost:3000`. The browser runs on the host, so it uses the host-mapped port, not the Docker service name.
 - **The frontend container runs the Vite dev server.** Quick to set up; a production build would be served by nginx (see improvements).
@@ -151,12 +152,11 @@ docker-compose.yml
 
 ## What would you improve with 1 extra hour?
 
-1. **Recurring tasks**: completing a daily/weekly/monthly task would archive it and create the next one with the due date moved on.
+1. **Persistence**: a SQLite `TaskStore` behind an env var, so data survives restarts (the interface is already in place). This is the biggest gap for real use.
 2. **Production frontend image**: a multi-stage build served by nginx, which also proxies `/api` to the backend, removing CORS and the dev server.
 3. **Optimistic updates with rollback** so the UI feels instant, with the existing banner on failure.
-4. **A SQLite `TaskStore`** behind an env var, so data survives restarts (the interface is already in place).
-5. **CI** (GitHub Actions) running pytest and a frontend build on every push.
-6. TypeScript for the frontend, to type the API shapes.
+4. **CI** (GitHub Actions) running pytest and a frontend build on every push.
+5. TypeScript for the frontend, to type the API shapes.
 
 ## How this was built
 

@@ -9,3 +9,10 @@ export const priorityShort = (p) => PRIORITIES[p]?.short ?? `P${p}`;
 export const priorityLabel = (p) => PRIORITIES[p]?.label ?? '';
 // Important = P0 or P1 (D-15).
 export const isImportant = (task) => task.priority <= 1;
+
+export const RECURRENCES = [
+  { value: '', label: 'Does not repeat' },
+  { value: 'daily', label: 'Daily' },
+  { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+];

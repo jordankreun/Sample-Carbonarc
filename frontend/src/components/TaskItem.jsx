@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { dueLabel, snoozePresets } from '../dates.js';
-import { PRIORITIES, priorityLabel, priorityShort } from '../priority.js';
+import { PRIORITIES, RECURRENCES, priorityLabel, priorityShort } from '../priority.js';
 import Markdown from './Markdown.jsx';
 
 function SnoozeMenu({ task, onSnooze, disabled }) {
@@ -40,6 +40,7 @@ function EditForm({ task, onSave, onCancel }) {
     priority: task.priority,
     due_date: task.due_date || '',
     description: task.description,
+    recurrence: task.recurrence || '',
   });
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const submit = async (e) => {
@@ -49,6 +50,7 @@ function EditForm({ task, onSave, onCancel }) {
       priority: Number(form.priority),
       due_date: form.due_date || null,
       description: form.description,
+      recurrence: form.recurrence || null,
     });
     if (ok) onCancel();
   };
@@ -60,6 +62,9 @@ function EditForm({ task, onSave, onCancel }) {
           {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.short} {p.label}</option>)}
         </select>
         <input aria-label="Due date" type="date" value={form.due_date} onChange={set('due_date')} />
+        <select aria-label="Repeat" value={form.recurrence} onChange={set('recurrence')}>
+          {RECURRENCES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+        </select>
       </div>
       <textarea aria-label="Description" rows={3} maxLength={2000} value={form.description} onChange={set('description')} />
       <div className="actions">
@@ -104,6 +109,11 @@ export default function TaskItem({ task, busy, onComplete, onRestore, onDelete, 
               <span className={task.overdue ? 'due overdue-text' : 'due'}>
                 {task.overdue && <span aria-hidden="true">⚠ </span>}
                 {dueLabel(task.due_date)}
+              </span>
+            )}
+            {task.recurrence && (
+              <span className="repeat" title="Completing this creates the next one">
+                ↻ {RECURRENCES.find((r) => r.value === task.recurrence)?.label}
               </span>
             )}
             {task.completed && task.completed_at && (

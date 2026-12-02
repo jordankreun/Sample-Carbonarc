@@ -204,8 +204,8 @@ Ordered by Jordan's priority, then value per minute. Each is independent, so we 
 
 | # | Feature | Notes | Est. |
 |---|---|---|---|
-| N-1 | **Eisenhower (4-quadrant) view** | Toggle between List and Matrix. Quadrants: Do now (urgent + important), Schedule (important, not urgent), Delegate (urgent, not important), Drop/Later (neither). Urgent/important defined in D-15. Client-side grouping of the same data; no new endpoint | 25 min |
-| N-2 | **Recurring tasks** | `recurrence: null | "daily" | "weekly" | "monthly"`. Completing a recurring task archives it and creates the next one with the due date advanced (requires a due date). Monthly clamps to month end (Jan 31 → Feb 28) | 30 min |
+| N-1 ✅ built | **Eisenhower (4-quadrant) view** | Toggle between List and Matrix. Quadrants: Do now (urgent + important), Schedule (important, not urgent), Delegate (urgent, not important), Drop/Later (neither). Urgent/important defined in D-15. Client-side grouping of the same data; no new endpoint | 25 min |
+| N-2 ✅ built | **Recurring tasks** | `recurrence: null | "daily" | "weekly" | "monthly"`. Completing a recurring task archives it and creates the next one with the due date advanced (requires a due date). Monthly clamps to month end (Jan 31 → Feb 28) | 30 min |
 | N-3 | Optimistic UI with rollback | Instant feel; banner on failure | 15 min |
 | N-4 | Frontend tests (Vitest + Testing Library) | Add flow, overdue badge, snooze dates | 15 min |
 | N-5 | Production frontend image (nginx multi-stage, proxies `/api`) | Removes CORS and the dev server | 15 min |

@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 
 from .errors import ApiError
-from .store import PRIORITY_LABELS
+from .store import PRIORITY_LABELS, RECURRENCES
 
 MAX_TITLE_LENGTH = 200
 MAX_DESCRIPTION_LENGTH = 2000
@@ -66,14 +66,32 @@ def due_date(value) -> date | None:
     return None if value is None else parse_date(value, "due_date")
 
 
-FIELD_VALIDATORS = {"title": title, "description": description, "priority": priority, "due_date": due_date}
+def recurrence(value) -> str | None:
+    if value is None:
+        return None
+    if value not in RECURRENCES:
+        raise _invalid("recurrence", f"'recurrence' must be null or one of: {', '.join(RECURRENCES)}")
+    return value
+
+
+def check_recurrence_has_due_date(task_fields: dict) -> None:
+    """A repeating task needs a due date to repeat from. Checked on the final state,
+    so a PATCH can't clear the due date of a recurring task either."""
+    if task_fields.get("recurrence") and not task_fields.get("due_date"):
+        raise _invalid("recurrence", "A recurring task needs a 'due_date'")
+
+
+FIELD_VALIDATORS = {"title": title, "description": description, "priority": priority,
+                    "due_date": due_date, "recurrence": recurrence}
 
 
 def create_payload(payload) -> dict:
     payload = require_object(payload)
     if "title" not in payload:
         raise _invalid("title", "'title' is required")
-    return {name: check(payload[name]) for name, check in FIELD_VALIDATORS.items() if name in payload}
+    fields = {name: check(payload[name]) for name, check in FIELD_VALIDATORS.items() if name in payload}
+    check_recurrence_has_due_date(fields)
+    return fields
 
 
 def update_payload(payload) -> dict:

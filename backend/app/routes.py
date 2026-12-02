@@ -5,7 +5,7 @@ from flask import Blueprint, current_app, jsonify, request, url_for
 from . import validation as v
 from .errors import ApiError
 from .queries import compute_stats, filter_tasks, sort_tasks
-from .store import TaskStore
+from .store import TaskStore, next_due_date
 
 bp = Blueprint("tasks", __name__)
 
@@ -70,23 +70,37 @@ def get_task(task_id: int):
 
 @bp.patch("/tasks/<int:task_id>")
 def update_task(task_id: int):
-    task = _store().update(task_id, v.update_payload(_json_body()))
-    if task is None:
+    changes = v.update_payload(_json_body())
+    current = _store().get(task_id)
+    if current is None:
+        raise _not_found(task_id)
+    v.check_recurrence_has_due_date({"due_date": current.due_date, "recurrence": current.recurrence, **changes})
+    task = _store().update(task_id, changes)
+    if task is None:  # deleted in between
         raise _not_found(task_id)
     return _task_json(task)
 
 
 @bp.put("/tasks/<int:task_id>/complete")
 def complete_task(task_id: int):
-    task = _store().set_completed(task_id, True)
+    task, changed = _store().set_completed(task_id, True)
     if task is None:
         raise _not_found(task_id)
-    return _task_json(task)
+    resp = _task_json(task)
+    if changed and task.recurrence and task.due_date:
+        # Completing a recurring task archives this one and schedules the next (N-2).
+        today = v.today(request.args)
+        nxt = _store().create(task.title, task.description, task.priority,
+                              next_due_date(task.due_date, task.recurrence, today), task.recurrence)
+        body = resp.get_json()
+        body["next_task"] = nxt.to_dict(today)
+        resp = jsonify(body)
+    return resp
 
 
 @bp.put("/tasks/<int:task_id>/incomplete")
 def uncomplete_task(task_id: int):
-    task = _store().set_completed(task_id, False)
+    task, _ = _store().set_completed(task_id, False)
     if task is None:
         raise _not_found(task_id)
     return _task_json(task)

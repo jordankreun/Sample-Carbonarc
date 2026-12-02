@@ -5,13 +5,35 @@ replace ``InMemoryTaskStore`` without touching the API layer.
 """
 from __future__ import annotations
 
+import calendar
 import threading
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 PRIORITY_LABELS = {0: "Immediate", 1: "High", 2: "Medium", 3: "Low"}
 DEFAULT_PRIORITY = 2
+RECURRENCES = ("daily", "weekly", "monthly")
+
+
+def advance(d: date, recurrence: str) -> date:
+    """One step of a recurrence. Monthly clamps to the month's last day (Jan 31 -> Feb 28)."""
+    if recurrence == "daily":
+        return d + timedelta(days=1)
+    if recurrence == "weekly":
+        return d + timedelta(weeks=1)
+    year, month = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+    return date(year, month, min(d.day, calendar.monthrange(year, month)[1]))
+
+
+def next_due_date(due: date, recurrence: str, today: date) -> date:
+    """Next occurrence after completing: step from the old due date until it is
+    after today, so finishing an overdue daily task doesn't create another
+    overdue task (DECISIONS D-20)."""
+    nxt = advance(due, recurrence)
+    while nxt <= today:
+        nxt = advance(nxt, recurrence)
+    return nxt
 
 
 def utc_now_iso() -> str:
@@ -28,6 +50,7 @@ class Task:
     due_date: date | None = None
     created_at: str = field(default_factory=utc_now_iso)
     completed_at: str | None = None
+    recurrence: str | None = None
 
     @property
     def archived(self) -> bool:
@@ -48,11 +71,12 @@ class Task:
             "created_at": self.created_at,
             "completed_at": self.completed_at,
             "overdue": self.is_overdue(today),
+            "recurrence": self.recurrence,
         }
 
 
 # Fields a client may change through PATCH. Completion has its own routes.
-EDITABLE_FIELDS = ("title", "description", "priority", "due_date")
+EDITABLE_FIELDS = ("title", "description", "priority", "due_date", "recurrence")
 
 
 class TaskStore(ABC):
@@ -61,7 +85,7 @@ class TaskStore(ABC):
 
     @abstractmethod
     def create(self, title: str, description: str = "", priority: int = DEFAULT_PRIORITY,
-               due_date: date | None = None) -> Task: ...
+               due_date: date | None = None, recurrence: str | None = None) -> Task: ...
 
     @abstractmethod
     def get(self, task_id: int) -> Task | None: ...
@@ -70,7 +94,9 @@ class TaskStore(ABC):
     def update(self, task_id: int, changes: dict) -> Task | None: ...
 
     @abstractmethod
-    def set_completed(self, task_id: int, completed: bool) -> Task | None: ...
+    def set_completed(self, task_id: int, completed: bool) -> tuple[Task | None, bool]:
+        """Returns (task, changed). Only one caller ever sees changed=True for a
+        given transition, so follow-up work (like the next recurrence) runs once."""
 
     @abstractmethod
     def delete(self, task_id: int) -> bool: ...
@@ -90,10 +116,10 @@ class InMemoryTaskStore(TaskStore):
         with self._lock:
             return [replace(t) for t in sorted(self._tasks.values(), key=lambda t: t.id)]
 
-    def create(self, title, description="", priority=DEFAULT_PRIORITY, due_date=None) -> Task:
+    def create(self, title, description="", priority=DEFAULT_PRIORITY, due_date=None, recurrence=None) -> Task:
         with self._lock:
             task = Task(id=self._next_id, title=title, description=description,
-                        priority=priority, due_date=due_date)
+                        priority=priority, due_date=due_date, recurrence=recurrence)
             self._tasks[task.id] = task
             self._next_id += 1  # ids are never reused after delete
             return replace(task)
@@ -115,17 +141,17 @@ class InMemoryTaskStore(TaskStore):
                 setattr(task, key, value)
             return replace(task)
 
-    def set_completed(self, task_id: int, completed: bool) -> Task | None:
+    def set_completed(self, task_id: int, completed: bool) -> tuple[Task | None, bool]:
         with self._lock:
             task = self._tasks.get(task_id)
             if task is None:
-                return None
-            if completed and not task.completed:
-                task.completed_at = utc_now_iso()  # keep the first completion time
-            elif not completed:
-                task.completed_at = None
-            task.completed = completed
-            return replace(task)
+                return None, False
+            changed = task.completed != completed
+            if changed:
+                # Keep the first completion time on a repeat complete.
+                task.completed_at = utc_now_iso() if completed else None
+                task.completed = completed
+            return replace(task), changed
 
     def delete(self, task_id: int) -> bool:
         with self._lock:

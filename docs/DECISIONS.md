@@ -126,3 +126,13 @@ The store lives in process memory, so several worker processes would each hold d
 ## D-19. Priority as integers 0–3 — Applied
 
 0 = P0 Immediate … 3 = P3 Low, default P2 Medium. Integers sort naturally and match the "P0" label convention; labels live in one map. Alternative: strings ("high"), which need a custom sort order.
+
+## D-20. Recurring tasks (nice-to-have N-2) — Applied
+
+- `recurrence`: `null | "daily" | "weekly" | "monthly"`, and a recurring task must have a due date (checked on the final state, so PATCH can't strip it).
+- **Completing** a recurring task archives it and creates a fresh copy (same title, description, priority, recurrence) with the next due date. The `/complete` response is unchanged plus an additive `next_task` field.
+- **Next due date** steps from the old due date until it is after today. So finishing a daily task that is 5 days overdue gives one due tomorrow, not five overdue copies. Alternative: step once from the old date (strict schedule, like "every" in some apps), which keeps the cadence but can create a task that is already overdue.
+- Monthly clamps to the month's last day (Jan 31 → Feb 28), and the next month steps from the clamped date (Feb 28 → Mar 28). Alternative: remember the original day of month; more state for an edge case.
+- **Exactly once:** the store reports whether a call actually changed the task, so completing twice, or two concurrent completes, create only one next task.
+- Restoring a completed recurring task does not delete the copy already created. Simple and predictable; noted as a known limitation.
+- Alternative design: one task that rolls its due date forward instead of creating copies. Fewer rows, but loses the history of completed occurrences in the archive.
