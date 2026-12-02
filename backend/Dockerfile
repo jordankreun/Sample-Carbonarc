@@ -13,8 +13,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 COPY wsgi.py .
 
-# Run as a non-root user.
-RUN useradd --create-home appuser
+# Run as a non-root user. /data holds the SQLite file when STORE=sqlite.
+RUN useradd --create-home appuser && mkdir /data && chown appuser /data
 USER appuser
 
 EXPOSE 5000

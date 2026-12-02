@@ -18,7 +18,9 @@ docker-compose up --build      # or: docker compose up --build
 - UI: http://localhost:3000
 - API: http://localhost:5000
 
-The frontend waits for the API's health check before starting. If port 5000 is taken (on macOS, AirPlay Receiver uses it), pick other ports: `BACKEND_PORT=5001 FRONTEND_PORT=3001 docker-compose up --build`.
+The frontend waits for the API's health check before starting.
+
+Data is in memory by default (it resets when the backend restarts). To keep it across restarts, use the SQLite store: `STORE=sqlite docker-compose up --build` (stored in a Docker volume; `docker-compose down -v` clears it). If port 5000 is taken (on macOS, AirPlay Receiver uses it), pick other ports: `BACKEND_PORT=5001 FRONTEND_PORT=3001 docker-compose up --build`.
 
 ### Run without Docker
 
@@ -38,7 +40,8 @@ npm run dev                    # http://localhost:3000
 ### Tests
 
 ```bash
-cd backend && pytest           # 72 tests, < 1 s, no Docker or network needed
+cd backend && pytest           # 139 tests (every API test runs on both stores), ~1 s
+cd frontend && npm test        # 12 Vitest + Testing Library tests
 ```
 
 ## API
@@ -100,6 +103,7 @@ backend/
   app/validation.py request body and query-parameter validation
   app/queries.py    filtering, sorting and stats (pure functions)
   app/store.py      Task model, TaskStore interface + InMemoryTaskStore (dict + lock)
+  app/sqlite_store.py  SqliteTaskStore (same interface, STORE=sqlite)
   app/errors.py     ApiError and the single JSON error shape
   tests/            pytest API and store tests
 frontend/
@@ -113,7 +117,7 @@ docker-compose.yml
 
 ## Assumptions and simplifications
 
-- **In-memory storage.** Data lives as long as the backend process; restarting the container clears it. Gunicorn runs **one worker process** with 4 threads, because each process would otherwise have its own copy of the data. A lock in the store makes the threads safe.
+- **In-memory storage by default.** Data lives as long as the backend process; restarting the container clears it. An optional SQLite store (`STORE=sqlite`) implements the same interface. Gunicorn runs **one worker process** with 4 threads, because each process would otherwise have its own copy of the data. A lock in the store makes the threads safe.
 - **Integer ids**, auto-incremented and never reused after a delete, matching `/tasks/1` in the brief.
 - **`created_at`** is added to each task (the three required fields are unchanged), for stable ordering.
 - **Titles** are trimmed and must be 1 to 200 characters. Unknown request fields are ignored; `id` and `completed` sent on create are ignored because the server owns them.
@@ -142,20 +146,20 @@ docker-compose.yml
 
 ## What tests would you write with more time?
 
-- **Frontend component tests** (Vitest + Testing Library): add flow, blank input disabled, error banner on a failed request, stats match the list, matrix quadrant placement.
-- **Date edge cases with a fake clock**: snooze presets across month and year ends, "next week" on a Sunday vs a Monday, overdue around midnight in different time zones.
+- **More frontend tests**: the App-level flow with a mocked API (error banner on a failed request, list and stats refresh together), the edit form, and filters/sort wiring. (Component and date tests exist; see `frontend/src/test/`.)
+- **Overdue around midnight in different time zones**, with a fake clock and `TZ` set (e.g. a PT user at 11pm when UTC is already tomorrow).
 - **End-to-end tests** (Playwright) against `docker compose up`: add, complete, delete, and the API-down banner.
 - **Contract tests**: an OpenAPI spec, with responses validated against it in pytest so the API and the docs can't drift.
 - **Concurrency tests over HTTP**: many parallel creates and deletes against gunicorn, checking ids are unique and stats add up.
 - **Property-based tests** (Hypothesis) for title validation: any string either creates a task with the trimmed title or gets a 400, never a 500.
-- **Store contract tests** run against every `TaskStore` implementation, so a future SQLite store passes the same suite.
+- **SQLite failure modes**: a locked or read-only database file should return a clean 500, not hang.
 
 ## What would you improve with 1 extra hour?
 
-1. **Persistence**: a SQLite `TaskStore` behind an env var, so data survives restarts (the interface is already in place). This is the biggest gap for real use.
-2. **Production frontend image**: a multi-stage build served by nginx, which also proxies `/api` to the backend, removing CORS and the dev server.
-3. **Optimistic updates with rollback** so the UI feels instant, with the existing banner on failure.
-4. **CI** (GitHub Actions) running pytest and a frontend build on every push.
+1. **Production frontend image**: a multi-stage build served by nginx, which also proxies `/api` to the backend, removing CORS and the dev server.
+2. **Optimistic updates with rollback** so the UI feels instant, with the existing banner on failure.
+3. **Browser end-to-end tests in CI** (Playwright against the compose stack); CI today runs pytest, Vitest, and a Docker smoke test of the brief's `curl` calls.
+4. **Push filtering and stats into SQL** for the SQLite store, and add migrations.
 5. TypeScript for the frontend, to type the API shapes.
 
 ## How this was built

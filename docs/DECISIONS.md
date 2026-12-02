@@ -136,3 +136,19 @@ The store lives in process memory, so several worker processes would each hold d
 - **Exactly once:** the store reports whether a call actually changed the task, so completing twice, or two concurrent completes, create only one next task.
 - Restoring a completed recurring task does not delete the copy already created. Simple and predictable; noted as a known limitation.
 - Alternative design: one task that rolls its due date forward instead of creating copies. Fewer rows, but loses the history of completed occurrences in the archive.
+
+## D-21. Testing approach and CI (N-4, N-7) — Decided (Jordan: "Tests + CI, then SQLite")
+
+- **Backend (pytest, 139 tests):** API tests through Flask's test client (fast, no network), plus pure-function tests for dates and recurrence. Every API test runs **against both stores** via a parametrised fixture, so the in-memory and SQLite stores are held to one contract.
+- **Frontend (Vitest + Testing Library, 12 tests):** user-level behaviour (type, click, read text), not implementation details; fake timers for date edge cases (year end, "next week" on a Monday); a test that hostile Markdown (raw `<img onerror>`, `javascript:` links) doesn't render.
+- **CI (GitHub Actions):** three jobs: pytest, frontend tests + build, and a Docker job that runs `docker compose up --build --wait` and replays the brief's `curl` calls. Trade-off: the Docker job is the slowest (~1–2 min) but is the only check of the actual deliverable command.
+- Not done: browser end-to-end tests in CI (Playwright). I used Playwright by hand during development; wiring it into CI is next.
+
+## D-22. SQLite store (N-6) — Applied, opt-in
+
+- `STORE=memory` (default) or `STORE=sqlite`. **Default stays in-memory** because the brief says in-memory is fine and reviewers expect a clean slate on each run. `STORE=sqlite docker compose up --build` keeps data in a named volume across restarts.
+- Same `TaskStore` interface: **no route changed**, which is the payoff of D-8.
+- Standard library `sqlite3`, no ORM: zero new dependencies, and the SQL is short enough to read. Trade-off: no migrations; the schema is created if missing. An ORM (SQLAlchemy) plus migrations (Alembic) is the move for a real database.
+- One connection shared across threads behind a lock (same concurrency model as the memory store). Fine for one process; a real deployment would use a connection per request and Postgres.
+- `AUTOINCREMENT` keeps ids from being reused after delete, matching the in-memory behaviour.
+- Filtering, sorting and stats still run in Python over all rows; at scale they'd move into SQL `WHERE`/`ORDER BY`/`GROUP BY`.

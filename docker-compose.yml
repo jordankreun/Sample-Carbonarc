@@ -6,6 +6,11 @@ services:
     environment:
       # The browser loads the UI from localhost:3000, so that's the origin to allow.
       CORS_ORIGINS: "http://localhost:${FRONTEND_PORT:-3000}"
+      # memory (default, as the brief allows) or sqlite (survives restarts).
+      STORE: "${STORE:-memory}"
+      DB_PATH: /data/tasks.db
+    volumes:
+      - task-data:/data
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
       interval: 5s
@@ -24,3 +29,6 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+
+volumes:
+  task-data:

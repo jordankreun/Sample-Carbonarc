@@ -130,10 +130,10 @@ def test_wrong_method_returns_json_405(client):
     assert_error(client.patch("/tasks"), 405, "method_not_allowed")
 
 
-def test_unexpected_error_hides_internals(client, monkeypatch):
+def test_unexpected_error_hides_internals(client, store, monkeypatch):
     def boom():
         raise RuntimeError("secret internal detail")
-    monkeypatch.setattr(InMemoryTaskStore, "list", lambda self: boom())
+    monkeypatch.setattr(store, "list", boom)
     body = assert_error(client.get("/tasks"), 500, "internal_error")
     assert "secret" not in body["message"]
 
