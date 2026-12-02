@@ -8,6 +8,7 @@ Beyond the brief: an important flag (★), due dates with overdue flags, Markdow
 
 - Requirements: [`docs/PRD.md`](docs/PRD.md) (functional, non-functional, nice-to-have)
 - Decisions and trade-offs: [`docs/DECISIONS.md`](docs/DECISIONS.md)
+- Architecture map (modules, request flow, where each feature lives): [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 - How AI-DLC was applied (stages, deviations, audit trail, test report): [`docs/AIDLC.md`](docs/AIDLC.md)
 
 ## Run it
