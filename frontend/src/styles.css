@@ -136,3 +136,4 @@ button.link { background: none; border: none; color: #0969da; padding: 0; align-
 .page-header h1 { margin: 0; }
 .page-header .range { margin-bottom: 0; }
 .search { min-width: 12rem; }
+@media (max-width: 480px) { .breakdown-table { font-size: 0.8rem; } .breakdown-table th, .breakdown-table td { padding: 0.3rem 0.3rem; } }  /* fits a 390px phone */

@@ -49,16 +49,28 @@ How to do it properly next time: start Claude Code inside the repository so the 
 | 12:08 | Snooze keeps recurring series on schedule (Jordan) | 5607ca2, D-28 |
 | 12:12 | Search over titles and custom values; search operators deferred (Jordan) | d521585, D-29 |
 | 12:15 | Code frozen early by Jordan; docs finalised | 71b680c |
-| 12:17 | One CSS fix (list and matrix same width); mobile/PWA next step (Jordan) | D-30 |
+| 12:17 | One CSS fix (list and matrix same width); mobile/PWA next step (Jordan) | 840f055, D-30 |
+| 12:20 | Final verification: clean builds, tests, CI, 33-check click-through on cloud and laptop; phone-width table fix (Jordan) | this commit |
 
-## Build and test report
+## Build and test report (final verification, 12:10 PT)
 
-| Check | Result |
-|---|---|
-| Backend: `cd backend && pytest` | 242 passed in ~2 s; every API test runs on both the in-memory and SQLite stores |
-| Frontend: `cd frontend && npm test` | 28 passed (Vitest + Testing Library: forms, task item, stats, matrix, custom fields, pagination, date presets, snooze label, search) |
-| Frontend build: `npm run build` | Passes |
-| Docker: `docker compose up --build` | Both containers healthy; the brief's `curl` calls succeed; UI checked in a browser (Playwright) after each feature |
-| CI (GitHub Actions) | Three jobs: backend pytest, frontend test + build, Docker compose smoke test |
+Code frozen; this pass made one fix (below), chosen by Jordan.
 
-Known gap: CI's Docker job once failed because the UI container reset the first connection while the dev server was still starting; the smoke test now retries on any error (this commit). No browser end-to-end tests run in CI yet (README "1 extra hour").
+| Check | Where | Result |
+|---|---|---|
+| Clean build: `docker compose build --no-cache` + `up` | Cloud and Jordan's laptop | Pass: both containers healthy, UI returns 200 |
+| Brief's `curl` calls (POST, GET, PUT complete, GET stats, DELETE, DELETE again) | Cloud and laptop | Pass: 201, 200, 200, 200, 204, 404 |
+| Error cases: blank title, invalid JSON, unknown id, non-numeric id | Cloud (laptop: blank title) | Pass: 400, 400, 404, 404, all JSON errors |
+| New params: `?q=`, stats with `date_from`/`date_to` | Cloud and laptop | Pass |
+| Backend: `cd backend && pytest` | Cloud | 242 passed (every API test on both stores) |
+| Frontend: `cd frontend && npm test` and `npm run build` | Cloud | 28 passed; build passes |
+| CI (backend, frontend, Docker smoke test) | GitHub Actions | Green on every commit since the retry fix (072eabb) |
+| Browser click-through, 33 checks (Playwright against the compose stack) | Cloud | 33 of 33 pass after the fix |
+
+Click-through covers: add (blank title blocked), add with ★, due date, repeat, Markdown and a custom field; overdue badge and stats; edit; ★ toggle; snooze of a recurring task ("snoozed from"); complete recurring (next task keeps its scheduled day); archive and restore; delete; pagination (10 per page, next, 50 per page); search by title and by custom value; Overdue filter; sort and filter by custom field; date range narrows the stats and All time restores them; matrix view at the same width as the list; no horizontal scroll at 390 px; no console errors; backend stopped → "Can't reach the API" banner with the typed text kept.
+
+**Found and fixed (Jordan's choice):** at 390 px the importance table in the stats was 25 px too wide, so the page scrolled sideways. Fix: tighter table padding and font under 480 px. Re-run: 33 of 33.
+
+**Not covered by automated checks:** real phones and touch (mobile/PWA is a next step, D-30); browsers other than Chromium; load beyond demo scale.
+
+**Verdict: ready to submit.**
