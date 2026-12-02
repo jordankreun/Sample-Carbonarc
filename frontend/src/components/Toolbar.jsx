@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 export const FILTERS = [
   { value: 'all', label: 'All' },
   { value: 'overdue', label: 'Overdue' },
@@ -15,10 +17,25 @@ export const SORTS = [
 // Custom field names are shown as typed ("estimate_hours" -> "estimate hours").
 const fieldLabel = (key) => key.replace(/_/g, ' ');
 
+// Search waits for a short pause in typing, so one request goes out per search.
+function SearchBox({ value, onSearch }) {
+  const [text, setText] = useState(value);
+  useEffect(() => {
+    if (text === value) return undefined;
+    const timer = setTimeout(() => onSearch(text), 250);
+    return () => clearTimeout(timer);
+  }, [text, value, onSearch]);
+  return (
+    <input type="search" className="search" aria-label="Search tasks" placeholder="Search title or fields"
+      value={text} onChange={(e) => setText(e.target.value)} />
+  );
+}
+
 export default function Toolbar({ view, onChange, customKeys = [] }) {
   const set = (key) => (e) => onChange({ ...view, [key]: e.target.value });
   return (
     <div className="toolbar">
+      <SearchBox value={view.search || ''} onSearch={(search) => onChange({ ...view, search })} />
       <div className="chips" role="group" aria-label="Filter">
         {FILTERS.map((f) => (
           <button key={f.value} className={view.filter === f.value ? 'chip active' : 'chip'}

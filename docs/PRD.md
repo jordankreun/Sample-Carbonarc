@@ -45,6 +45,8 @@ Build a small, working, end-to-end task manager that shows how I structure a bac
 
 Requirement priority: **P0** = required by the brief, **P1** = Jordan's added requirements (v2/v3), **P2** = nice-to-have (see §5). (These tags rank requirements; they are not the task field.)
 
+> **v5.2 (2026-12-02, Jordan):** search box matching title or any custom field value (FR-10g, D-29); richer search operators deferred (N-10).
+>
 > **v5.1 (2026-12-02, Jordan):** snoozing a recurring task moves only that occurrence; the series stays anchored to its `scheduled_date` (new `PUT /tasks/<id>/snooze`, D-28).
 >
 > **v5 (2026-12-02, Jordan, during construction):** pagination of both lists, 10 to 50 per page (FR-10d); a date range (Due / Created / Completed, with presets) applied to both lists and the stats (FR-10e); sort and filter by custom field values (FR-10f). Richer recurrence rules were requested and deferred to a next step (N-9, D-25). Decisions D-26 and D-27.
@@ -156,6 +158,8 @@ Requirement priority: **P0** = required by the brief, **P1** = Jordan's added re
 
 **FR-10f (P1, v5) Sort and filter by custom field.** The Sort menu lists each custom field name; a "Field" filter picks a name and an optional value. API: `sort=custom:<name>`, `custom_field=<name>`, `custom_value=<text>`. Sort order: numbers, then text (ignoring case), then true/false; tasks without the field always last. The value filter is an exact, case-insensitive text match (`6` matches 6 and 6.0; `true` matches true). (D-27)
 
+**FR-10g (P1, v5.2) Search.** A search box in the toolbar; `GET /tasks?q=<text>` returns tasks whose title or any custom field value contains the text, ignoring case. Combines with all other filters. (D-29)
+
 **FR-10e (P1, v5) Date range for lists and stats.** A "Date" bar at the top right of the page (it scopes the stats too) chooses the field (Due, default; Created; Completed) and a range: All time (default), This week, Last week, This month, Last month, or Custom from/to. It applies to the open list, the completed list and the stats. API: optional `date_field`, `date_from`, `date_to`, `utc_offset` on `GET /tasks` and `GET /tasks/stats`; with none of them both stay all-time, as the brief expects. (D-26)
 
 **FR-11 (P0/P1) Add form.** Title (required) plus an optional ★ Important checkbox, due date (date picker), and description (textarea, Markdown supported, shown under "More details" to keep quick-add fast). Enter in the title submits. Shows server validation messages.
@@ -225,6 +229,7 @@ Ordered by Jordan's priority, then value per minute. Each is independent, so we 
 | N-6 ✅ built | SQLite `TaskStore` via `STORE=sqlite` | Data survives restarts | 20 min |
 | N-7 ✅ built | GitHub Actions CI running pytest | | 10 min |
 | N-8 | OpenAPI spec | | 15 min |
+| N-10 (next step, deferred by Jordan) | **Search operators** | contains, does not contain, equals, starts with, for titles and custom fields (D-29) | 30 min |
 | N-9 (next step, deferred by Jordan) | **Richer recurrence rules** | Every N days/weeks/months, nth weekday of the month (first Monday, second Monday, last Friday), first or last day of the month. See D-25 for the approach | 35 to 40 min |
 
 Moved into core requirements in v2: undo complete (now FR-4a), filters (FR-2, FR-10c).

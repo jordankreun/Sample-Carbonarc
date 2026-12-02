@@ -20,6 +20,8 @@ def filter_tasks(tasks: list[Task], q: dict, today: date) -> list[Task]:
             continue
         if q["due_before"] and (t.due_date is None or t.due_date > q["due_before"]):
             continue
+        if q["search"] and not search_matches(t, q["search"]):
+            continue
         if q["custom_field"] and not custom_matches(t, q["custom_field"], q["custom_value"]):
             continue
         if q["date_from"] or q["date_to"]:
@@ -56,6 +58,14 @@ def custom_matches(task: Task, key: str, wanted: str | None) -> bool:
     if wanted is None:
         return True
     return _as_text(task.custom[key]) == wanted.strip().casefold()
+
+
+def search_matches(task: Task, needle: str) -> bool:
+    """?q=: case-insensitive "contains" over the title and every custom field
+    value (D-29). Richer operators (does not contain, starts with) are a next step."""
+    if needle in task.title.casefold():
+        return True
+    return any(needle in _as_text(v) for v in task.custom.values())
 
 
 def _as_text(value) -> str:

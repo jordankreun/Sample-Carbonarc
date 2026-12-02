@@ -42,8 +42,8 @@ npm run dev                    # http://localhost:3000
 ### Tests
 
 ```bash
-cd backend && pytest           # 232 tests (every API test runs on both stores), ~1.5 s
-cd frontend && npm test        # 27 Vitest + Testing Library tests
+cd backend && pytest           # 242 tests (every API test runs on both stores), ~1.5 s
+cd frontend && npm test        # 28 Vitest + Testing Library tests
 ```
 
 ## API
@@ -63,7 +63,7 @@ All the brief's routes and sample `curl` calls work unchanged; everything added 
 | GET | `/tasks/stats` | 200, totals plus `overdue` and `by_importance` | |
 | GET | `/health` | 200, `{"status": "ok"}` | |
 
-`GET /tasks` query parameters (all optional): `status=all|active|archived` (default `all`, as the brief says "list all"), `important=true|false`, `overdue=true|false`, `due_before=YYYY-MM-DD`, `sort=created_at|due_date|important|title|custom:<name>`, `custom_field=<name>` (has that field), `custom_value=<text>` (exact, case-insensitive), `order=asc|desc`, and a date range: `date_field=due_date|created_at|completed_at` (default `due_date`), `date_from=YYYY-MM-DD`, `date_to=YYYY-MM-DD` (inclusive), `utc_offset=<minutes east of UTC>` (so timestamps are compared as the caller's local day). `GET /tasks/stats` accepts the same date range; with no parameters both stay all-time. Every read accepts `today=YYYY-MM-DD` so "overdue" uses the caller's calendar day (the server falls back to its UTC date).
+`GET /tasks` query parameters (all optional): `status=all|active|archived` (default `all`, as the brief says "list all"), `important=true|false`, `overdue=true|false`, `due_before=YYYY-MM-DD`, `sort=created_at|due_date|important|title|custom:<name>`, `q=<text>` (title or any custom field value contains it, ignoring case), `custom_field=<name>` (has that field), `custom_value=<text>` (exact, case-insensitive), `order=asc|desc`, and a date range: `date_field=due_date|created_at|completed_at` (default `due_date`), `date_from=YYYY-MM-DD`, `date_to=YYYY-MM-DD` (inclusive), `utc_offset=<minutes east of UTC>` (so timestamps are compared as the caller's local day). `GET /tasks/stats` accepts the same date range; with no parameters both stay all-time. Every read accepts `today=YYYY-MM-DD` so "overdue" uses the caller's calendar day (the server falls back to its UTC date).
 
 Task:
 
@@ -171,7 +171,8 @@ docker-compose.yml
 4. **Push filtering and stats into SQL** for the SQLite store, and add migrations.
 5. **Typed custom field definitions** (name, type, allowed values) with filtering and sorting by a custom field.
 6. **Richer recurrence rules** (requested, deferred): every N weeks, the nth weekday of the month (first Monday, last Friday), first or last day of the month. Plan: a small rule object validated by the API, dates computed with `python-dateutil`'s `rrule`, the current `daily`/`weekly`/`monthly` kept as shorthand, and a picker that offers choices worked out from the due date. See DECISIONS D-25.
-7. TypeScript for the frontend, to type the API shapes.
+7. **Search operators** for titles and custom fields: contains, does not contain, equals, starts with (D-29). Today's search is "contains" only.
+8. TypeScript for the frontend, to type the API shapes.
 
 ## How this was built
 

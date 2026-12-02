@@ -172,6 +172,9 @@ def list_query(args) -> dict:
             raise _invalid("sort", "'sort=custom:<name>' needs a custom field name (a-z, 0-9, _)")
     elif sort not in SORT_FIELDS:
         raise _invalid("sort", f"'sort' must be one of: {', '.join(SORT_FIELDS)}, or custom:<name>")
+    search = (args.get("q") or "").strip()
+    if len(search) > 200:
+        raise _invalid("q", "'q' must be at most 200 characters")
     custom_field = args.get("custom_field")
     if custom_field is not None and not CUSTOM_KEY.match(custom_field):
         raise _invalid("custom_field", "'custom_field' must be a custom field name (a-z, 0-9, _)")
@@ -201,6 +204,7 @@ def list_query(args) -> dict:
 
     return {
         "status": status,
+        "search": search.casefold() or None,
         "custom_field": custom_field,
         "custom_value": custom_value,
         "date_field": date_field,

@@ -256,3 +256,12 @@ Custom values are untyped (D-24), so mixed types need a fixed order.
 
 SQLite migration adds the column and backfills it from `due_date`. Known limitation (unchanged): monthly steps clamp to month end from the previous occurrence, so Jan 31 → Feb 28 → Mar 28; the richer rules in D-25 would fix that.
 
+## D-29. Search titles and custom field values — Applied now; richer operators deferred (Jordan, 2026-12-02)
+
+**Built now:** `GET /tasks?q=<text>` matches tasks whose title or any custom field value contains the text, ignoring case (numbers and true/false are matched as text). A search box sits at the start of the toolbar and sends the search after a short pause in typing. It combines with every other filter, the sort, the date range and pagination.
+
+- Field names are not searched, only values, so `q=client` doesn't match every task that has a `client` field. Descriptions are not searched yet.
+- Server-side, like the other filters, so the API and the UI agree.
+
+**Deferred to a next step (Jordan):** search operators for titles and custom fields: contains, does not contain, equals, starts with (and possibly numeric greater/less than once fields are typed, D-24). Planned shape: `?where=<field>:<op>:<value>` (repeatable, `field` = `title` or a custom field name) with a small "Add condition" builder in the UI. Not built because it needs a query grammar, URL encoding rules and a builder UI, which doesn't fit before the freeze.
+

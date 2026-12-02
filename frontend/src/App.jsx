@@ -23,6 +23,7 @@ function activeQuery(view) {
   if (view.filter === 'overdue') params.overdue = 'true';
   if (view.filter === 'important') params.important = 'true';
   if (view.filter === 'week') params.due_before = toISODate(addDays(new Date(), 6));
+  if (view.search?.trim()) params.q = view.search.trim();
   if (view.customField) {
     params.custom_field = view.customField;
     if (view.customValue.trim()) params.custom_value = view.customValue.trim();
@@ -40,7 +41,7 @@ function rangeQuery(range) {
 }
 
 export default function App() {
-  const [view, setView] = useState({ filter: 'all', sort: 'due_date', mode: 'list', customField: '', customValue: '' });
+  const [view, setView] = useState({ filter: 'all', sort: 'due_date', mode: 'list', customField: '', customValue: '', search: '' });
   const [showArchived, setShowArchived] = useState(false);
   const [range, setRange] = useState({ field: 'due_date', preset: 'all', from: '', to: '' });
   const [tasks, setTasks] = useState([]);
@@ -108,10 +109,10 @@ export default function App() {
   for (const t of [...tasks, ...archived]) Object.keys(t.custom || {}).forEach((k) => seenKeys.current.add(k));
   const customKeys = [...seenKeys.current].sort();
 
-  const filtered = view.filter !== 'all' || Boolean(view.customField);
+  const filtered = view.filter !== 'all' || Boolean(view.customField) || Boolean(view.search?.trim());
   // Any change to filters, sort or the date range starts again at page 1.
   const rangeKey = `${range.field}|${range.preset}|${range.from}|${range.to}`;
-  const activePage = usePaged(tasks, `${view.filter}|${view.sort}|${view.customField}|${view.customValue}|${rangeKey}`);
+  const activePage = usePaged(tasks, `${view.filter}|${view.sort}|${view.customField}|${view.customValue}|${view.search}|${rangeKey}`);
   const archivePage = usePaged(archived, `${rangeKey}|${showArchived}`);
   const ranged = Object.keys(rangeQuery(range)).length > 0;
 

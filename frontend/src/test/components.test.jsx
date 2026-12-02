@@ -157,3 +157,15 @@ describe('snoozed recurring task', () => {
     expect(screen.getByText(/snoozed from Dec 1/)).toBeInTheDocument();
   });
 });
+
+describe('Toolbar search', () => {
+  it('sends the search after a pause in typing', async () => {
+    const { default: Toolbar } = await import('../components/Toolbar.jsx');
+    const onChange = vi.fn();
+    const view = { filter: 'all', sort: 'due_date', customField: '', customValue: '', search: '' };
+    render(<Toolbar view={view} onChange={onChange} />);
+    await userEvent.type(screen.getByLabelText('Search tasks'), 'acme');
+    await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith({ ...view, search: 'acme' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});

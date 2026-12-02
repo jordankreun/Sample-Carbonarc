@@ -92,6 +92,7 @@ Helpers: `api.js` (every call, errors become messages), `dates.js` (local dates,
 | Pagination | none (client-side) | `Pager.jsx` | D-26 |
 | Date range for lists and stats | `queries.task_date`, `date_*` params | `DateRangeBar`, `dates.presetRange` | D-26 |
 | Custom-field sort and filter | `queries.sort_tasks`, `custom_matches` | `Toolbar` | D-27 |
+| Search (title + custom values) | `queries.search_matches`, `?q` | `Toolbar` search box | D-29 |
 
 ## Tests and delivery
 
