@@ -8,7 +8,7 @@ import StatsPanel from './components/StatsPanel.jsx';
 import TaskList from './components/TaskList.jsx';
 import Toolbar from './components/Toolbar.jsx';
 
-const EMPTY_STATS = { total: 0, completed: 0, pending: 0, overdue: 0, by_priority: null };
+const EMPTY_STATS = { total: 0, completed: 0, pending: 0, overdue: 0, by_importance: null };
 
 // Turn the toolbar state into API query parameters (filtering and sorting
 // happen on the server, so the UI and curl see the same results).
@@ -17,15 +17,15 @@ function activeQuery(view) {
     status: 'active',
     sort: view.sort,
     order: view.sort === 'created_at' ? 'desc' : 'asc',
-    priority: view.priority,
   };
   if (view.filter === 'overdue') params.overdue = 'true';
+  if (view.filter === 'important') params.important = 'true';
   if (view.filter === 'week') params.due_before = toISODate(addDays(new Date(), 6));
   return params;
 }
 
 export default function App() {
-  const [view, setView] = useState({ filter: 'all', priority: '', sort: 'due_date', mode: 'list' });
+  const [view, setView] = useState({ filter: 'all', sort: 'due_date', mode: 'list' });
   const [showArchived, setShowArchived] = useState(false);
   const [tasks, setTasks] = useState([]);
   const [archived, setArchived] = useState([]);
@@ -85,7 +85,7 @@ export default function App() {
     onSave: (id, changes) => mutate(() => api.updateTask(id, changes), id),
   };
 
-  const filtered = view.filter !== 'all' || view.priority !== '';
+  const filtered = view.filter !== 'all';
 
   return (
     <main className={view.mode === 'matrix' ? 'app wide' : 'app'}>

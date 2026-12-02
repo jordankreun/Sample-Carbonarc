@@ -10,7 +10,7 @@ import sqlite3
 import threading
 from datetime import date
 
-from .store import DEFAULT_PRIORITY, EDITABLE_FIELDS, Task, TaskStore, utc_now_iso
+from .store import EDITABLE_FIELDS, Task, TaskStore, utc_now_iso
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks (
@@ -18,25 +18,27 @@ CREATE TABLE IF NOT EXISTS tasks (
     title        TEXT    NOT NULL,
     completed    INTEGER NOT NULL DEFAULT 0,
     description  TEXT    NOT NULL DEFAULT '',
-    priority     INTEGER NOT NULL DEFAULT 2 CHECK (priority BETWEEN 0 AND 3),
+    important    INTEGER NOT NULL DEFAULT 0 CHECK (important IN (0, 1)),
     due_date     TEXT,
     created_at   TEXT    NOT NULL,
     completed_at TEXT,
     recurrence   TEXT
 )
 """
-COLUMNS = "id, title, completed, description, priority, due_date, created_at, completed_at, recurrence"
+COLUMNS = "id, title, completed, description, important, due_date, created_at, completed_at, recurrence"
 
 
 def _row_to_task(row) -> Task:
-    (id_, title, completed, description, priority, due, created_at, completed_at, recurrence) = row
+    (id_, title, completed, description, important, due, created_at, completed_at, recurrence) = row
     return Task(id=id_, title=title, completed=bool(completed), description=description,
-                priority=priority, due_date=date.fromisoformat(due) if due else None,
+                important=bool(important), due_date=date.fromisoformat(due) if due else None,
                 created_at=created_at, completed_at=completed_at, recurrence=recurrence)
 
 
 def _to_db(key, value):
-    return value.isoformat() if key == "due_date" and value is not None else value
+    if key == "due_date" and value is not None:
+        return value.isoformat()
+    return int(value) if isinstance(value, bool) else value
 
 
 class SqliteTaskStore(TaskStore):
@@ -56,12 +58,12 @@ class SqliteTaskStore(TaskStore):
             rows = self._conn.execute(f"SELECT {COLUMNS} FROM tasks ORDER BY id").fetchall()
         return [_row_to_task(r) for r in rows]
 
-    def create(self, title, description="", priority=DEFAULT_PRIORITY, due_date=None, recurrence=None) -> Task:
+    def create(self, title, description="", important=False, due_date=None, recurrence=None) -> Task:
         with self._lock, self._conn:
             cur = self._conn.execute(
-                "INSERT INTO tasks (title, description, priority, due_date, created_at, recurrence) "
+                "INSERT INTO tasks (title, description, important, due_date, created_at, recurrence) "
                 "VALUES (?, ?, ?, ?, ?, ?)",
-                (title, description, priority, _to_db("due_date", due_date), utc_now_iso(), recurrence),
+                (title, description, int(important), _to_db("due_date", due_date), utc_now_iso(), recurrence),
             )
             return self._fetch(cur.lastrowid)
 

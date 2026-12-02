@@ -1,4 +1,7 @@
-import { PRIORITIES } from '../priority.js';
+const ROWS = [
+  ['important', '★ Important'],
+  ['not_important', 'Not important'],
+];
 
 export default function StatsPanel({ stats }) {
   const tiles = [
@@ -17,18 +20,18 @@ export default function StatsPanel({ stats }) {
           </div>
         ))}
       </div>
-      {stats.by_priority && (
-        <table className="priority-table">
-          <caption className="visually-hidden">Tasks by priority</caption>
+      {stats.by_importance && (
+        <table className="breakdown-table">
+          <caption className="visually-hidden">Tasks by importance</caption>
           <thead>
-            <tr><th scope="col">Priority</th><th scope="col">Pending</th><th scope="col">Overdue</th><th scope="col">Completed</th><th scope="col">Total</th></tr>
+            <tr><th scope="col">Importance</th><th scope="col">Pending</th><th scope="col">Overdue</th><th scope="col">Completed</th><th scope="col">Total</th></tr>
           </thead>
           <tbody>
-            {PRIORITIES.map((p) => {
-              const row = stats.by_priority[p.value] || {};
+            {ROWS.map(([key, label]) => {
+              const row = stats.by_importance[key] || {};
               return (
-                <tr key={p.value}>
-                  <th scope="row"><span className={`priority p${p.value}`}>{p.short}</span> {p.label}</th>
+                <tr key={key}>
+                  <th scope="row">{label}</th>
                   <td>{row.pending ?? 0}</td>
                   <td className={row.overdue ? 'overdue-text' : ''}>{row.overdue ?? 0}</td>
                   <td>{row.completed ?? 0}</td>

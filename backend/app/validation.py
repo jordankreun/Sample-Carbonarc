@@ -4,12 +4,12 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 
 from .errors import ApiError
-from .store import PRIORITY_LABELS, RECURRENCES
+from .store import RECURRENCES
 
 MAX_TITLE_LENGTH = 200
 MAX_DESCRIPTION_LENGTH = 2000
 
-SORT_FIELDS = ("created_at", "due_date", "priority", "title")
+SORT_FIELDS = ("created_at", "due_date", "important", "title")
 STATUSES = ("all", "active", "archived")
 
 
@@ -44,10 +44,10 @@ def description(value) -> str:
     return value.strip()
 
 
-def priority(value) -> int:
-    # bool is a subclass of int in Python, so reject it explicitly.
-    if isinstance(value, bool) or not isinstance(value, int) or value not in PRIORITY_LABELS:
-        raise _invalid("priority", "'priority' must be an integer from 0 (Immediate) to 3 (Low)")
+def important(value) -> bool:
+    # Strict: only JSON true/false, not 1/0 or "yes".
+    if not isinstance(value, bool):
+        raise _invalid("important", "'important' must be true or false")
     return value
 
 
@@ -81,7 +81,7 @@ def check_recurrence_has_due_date(task_fields: dict) -> None:
         raise _invalid("recurrence", "A recurring task needs a 'due_date'")
 
 
-FIELD_VALIDATORS = {"title": title, "description": description, "priority": priority,
+FIELD_VALIDATORS = {"title": title, "description": description, "important": important,
                     "due_date": due_date, "recurrence": recurrence}
 
 
@@ -114,16 +114,11 @@ def list_query(args) -> dict:
     if status not in STATUSES:
         raise _invalid("status", f"'status' must be one of: {', '.join(STATUSES)}")
 
-    priorities = []
-    for raw in args.getlist("priority"):
-        try:
-            priorities.append(priority(int(raw)))
-        except ValueError:
-            raise _invalid("priority", "'priority' must be an integer from 0 to 3")
-
-    overdue = args.get("overdue")
-    if overdue not in (None, "true", "false"):
-        raise _invalid("overdue", "'overdue' must be true or false")
+    def flag(name):
+        raw = args.get(name)
+        if raw not in (None, "true", "false"):
+            raise _invalid(name, f"'{name}' must be true or false")
+        return None if raw is None else raw == "true"
 
     due_before = args.get("due_before")
     sort = args.get("sort", "created_at")
@@ -135,8 +130,8 @@ def list_query(args) -> dict:
 
     return {
         "status": status,
-        "priorities": set(priorities),
-        "overdue": None if overdue is None else overdue == "true",
+        "important": flag("important"),
+        "overdue": flag("overdue"),
         "due_before": parse_date(due_before, "due_before") if due_before else None,
         "sort": sort,
         "descending": order == "desc",

@@ -26,13 +26,13 @@ def test_next_due_date_skips_past_occurrences():
 
 
 def test_completing_recurring_task_creates_next(client):
-    task = client.post("/tasks", json={"title": "Standup notes", "priority": 1, "due_date": "2026-12-02",
+    task = client.post("/tasks", json={"title": "Standup notes", "important": True, "due_date": "2026-12-02",
                                        "recurrence": "daily", "description": "d"}).get_json()
     body = client.put(f"/tasks/{task['id']}/complete?today=2026-12-02").get_json()
     assert body["completed"] is True
     nxt = body["next_task"]
-    assert (nxt["title"], nxt["priority"], nxt["description"], nxt["recurrence"], nxt["due_date"], nxt["completed"]) == \
-        ("Standup notes", 1, "d", "daily", "2026-12-03", False)
+    assert (nxt["title"], nxt["important"], nxt["description"], nxt["recurrence"], nxt["due_date"], nxt["completed"]) == \
+        ("Standup notes", True, "d", "daily", "2026-12-03", False)
     # Completing again must not create another one.
     again = client.put(f"/tasks/{task['id']}/complete?today=2026-12-02").get_json()
     assert "next_task" not in again

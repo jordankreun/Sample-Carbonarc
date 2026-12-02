@@ -1,4 +1,4 @@
-"""v2 features: description, priority, due dates, archive, PATCH/snooze, filters, sort, stats."""
+"""v2 features: description, important flag, due dates, archive, PATCH/snooze, filters, sort, stats."""
 import pytest
 
 TODAY = "2026-12-02"
@@ -19,19 +19,19 @@ def ids(resp):
 def test_title_only_create_gets_defaults(client):
     task = create(client)
     assert task["description"] == ""
-    assert task["priority"] == 2
+    assert task["important"] is False
     assert task["due_date"] is None
     assert task["completed_at"] is None
     assert task["overdue"] is False
 
 
 def test_create_with_all_fields(client):
-    task = create(client, description="**bold**", priority=0, due_date="2026-12-05")
-    assert (task["description"], task["priority"], task["due_date"]) == ("**bold**", 0, "2026-12-05")
+    task = create(client, description="**bold**", important=True, due_date="2026-12-05")
+    assert (task["description"], task["important"], task["due_date"]) == ("**bold**", True, "2026-12-05")
 
 
 @pytest.mark.parametrize("field, value", [
-    ("priority", 4), ("priority", -1), ("priority", "1"), ("priority", True), ("priority", 1.5),
+    ("important", 1), ("important", 0), ("important", "true"), ("important", None),
     ("due_date", "2026-02-30"), ("due_date", "12/05/2026"), ("due_date", "20261205"), ("due_date", 20261205),
     ("description", 5), ("description", "x" * 2001),
 ])
@@ -84,11 +84,11 @@ def test_incomplete_restores(client):
 # --- PATCH / snooze ------------------------------------------------------
 
 def test_patch_updates_only_given_fields(client):
-    task = create(client, priority=3, due_date="2026-12-01")
-    resp = client.patch(f"/tasks/{task['id']}", json={"priority": 0, "title": "  New  "})
+    task = create(client, important=False, due_date="2026-12-01")
+    resp = client.patch(f"/tasks/{task['id']}", json={"important": True, "title": "  New  "})
     body = resp.get_json()
     assert resp.status_code == 200
-    assert (body["title"], body["priority"], body["due_date"]) == ("New", 0, "2026-12-01")
+    assert (body["title"], body["important"], body["due_date"]) == ("New", True, "2026-12-01")
 
 
 def test_snooze_is_a_due_date_patch_and_null_clears(client):
@@ -116,10 +116,10 @@ def test_patch_validation_and_404(client):
 @pytest.fixture
 def seeded(client):
     return [
-        create(client, title="b", priority=3, due_date="2026-12-10"),
-        create(client, title="A", priority=0),
-        create(client, title="c", priority=1, due_date="2026-11-30"),
-        create(client, title="d", priority=1, due_date="2026-12-03"),
+        create(client, title="b", important=False, due_date="2026-12-10"),
+        create(client, title="A", important=True),
+        create(client, title="c", important=True, due_date="2026-11-30"),
+        create(client, title="d", important=True, due_date="2026-12-03"),
     ]
 
 
@@ -129,21 +129,21 @@ def test_sort_by_due_date_puts_undated_last(client, seeded):
     assert ids(client.get("/tasks?sort=due_date&order=desc")) == [b["id"], d["id"], c["id"], a["id"]]
 
 
-def test_sort_by_priority_and_title(client, seeded):
+def test_sort_by_importance_and_title(client, seeded):
     b, a, c, d = seeded
-    assert ids(client.get("/tasks?sort=priority")) == [a["id"], c["id"], d["id"], b["id"]]
+    assert ids(client.get("/tasks?sort=important")) == [a["id"], c["id"], d["id"], b["id"]]
     assert ids(client.get("/tasks?sort=title")) == [a["id"], b["id"], c["id"], d["id"]]
 
 
 def test_filters(client, seeded):
     b, a, c, d = seeded
     assert ids(client.get(f"/tasks?overdue=true&today={TODAY}")) == [c["id"]]
-    assert ids(client.get("/tasks?priority=1")) == [c["id"], d["id"]]
-    assert ids(client.get("/tasks?priority=0&priority=3")) == [b["id"], a["id"]]
+    assert ids(client.get("/tasks?important=true")) == [a["id"], c["id"], d["id"]]
+    assert ids(client.get("/tasks?important=false")) == [b["id"]]
     assert ids(client.get("/tasks?due_before=2026-12-03")) == [c["id"], d["id"]]
 
 
-@pytest.mark.parametrize("query", ["status=done", "sort=colour", "order=up", "priority=9", "priority=x", "overdue=yes", "due_before=soon"])
+@pytest.mark.parametrize("query", ["status=done", "sort=colour", "order=up", "important=1", "important=yes", "sort=priority", "overdue=yes", "due_before=soon"])
 def test_bad_query_params_are_400(client, query):
     assert client.get(f"/tasks?{query}").status_code == 400
 
@@ -155,8 +155,13 @@ def test_stats_breakdown(client, seeded):
     client.put(f"/tasks/{d['id']}/complete")
     stats = client.get(f"/tasks/stats?today={TODAY}").get_json()
     assert (stats["total"], stats["completed"], stats["pending"], stats["overdue"]) == (4, 1, 3, 1)
-    p1 = stats["by_priority"]["1"]
-    assert p1 == {"label": "High", "total": 2, "completed": 1, "pending": 1, "overdue": 1}
-    assert stats["by_priority"]["2"]["total"] == 0  # every priority present, zeros included
+    assert stats["by_importance"]["important"] == {"total": 3, "completed": 1, "pending": 2, "overdue": 1}
+    assert stats["by_importance"]["not_important"] == {"total": 1, "completed": 0, "pending": 1, "overdue": 0}
     for key in ("total", "completed", "pending", "overdue"):
-        assert sum(row[key] for row in stats["by_priority"].values()) == stats[key]
+        assert sum(row[key] for row in stats["by_importance"].values()) == stats[key]
+
+
+def test_stats_buckets_present_when_empty(client):
+    stats = client.get("/tasks/stats").get_json()
+    assert set(stats["by_importance"]) == {"important", "not_important"}
+    assert stats["by_importance"]["important"]["total"] == 0

@@ -11,8 +11,6 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 
-PRIORITY_LABELS = {0: "Immediate", 1: "High", 2: "Medium", 3: "Low"}
-DEFAULT_PRIORITY = 2
 RECURRENCES = ("daily", "weekly", "monthly")
 
 
@@ -46,7 +44,7 @@ class Task:
     title: str
     completed: bool = False
     description: str = ""
-    priority: int = DEFAULT_PRIORITY
+    important: bool = False
     due_date: date | None = None
     created_at: str = field(default_factory=utc_now_iso)
     completed_at: str | None = None
@@ -66,7 +64,7 @@ class Task:
             "title": self.title,
             "completed": self.completed,
             "description": self.description,
-            "priority": self.priority,
+            "important": self.important,
             "due_date": self.due_date.isoformat() if self.due_date else None,
             "created_at": self.created_at,
             "completed_at": self.completed_at,
@@ -76,7 +74,7 @@ class Task:
 
 
 # Fields a client may change through PATCH. Completion has its own routes.
-EDITABLE_FIELDS = ("title", "description", "priority", "due_date", "recurrence")
+EDITABLE_FIELDS = ("title", "description", "important", "due_date", "recurrence")
 
 
 class TaskStore(ABC):
@@ -84,7 +82,7 @@ class TaskStore(ABC):
     def list(self) -> list[Task]: ...
 
     @abstractmethod
-    def create(self, title: str, description: str = "", priority: int = DEFAULT_PRIORITY,
+    def create(self, title: str, description: str = "", important: bool = False,
                due_date: date | None = None, recurrence: str | None = None) -> Task: ...
 
     @abstractmethod
@@ -116,10 +114,10 @@ class InMemoryTaskStore(TaskStore):
         with self._lock:
             return [replace(t) for t in sorted(self._tasks.values(), key=lambda t: t.id)]
 
-    def create(self, title, description="", priority=DEFAULT_PRIORITY, due_date=None, recurrence=None) -> Task:
+    def create(self, title, description="", important=False, due_date=None, recurrence=None) -> Task:
         with self._lock:
             task = Task(id=self._next_id, title=title, description=description,
-                        priority=priority, due_date=due_date, recurrence=recurrence)
+                        important=important, due_date=due_date, recurrence=recurrence)
             self._tasks[task.id] = task
             self._next_id += 1  # ids are never reused after delete
             return replace(task)

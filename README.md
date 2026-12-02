@@ -2,7 +2,7 @@
 
 A small task manager: a Flask REST API with an in-memory store, a React (Vite) UI, and Docker Compose to run both.
 
-Beyond the brief: priorities (P0 Immediate to P3 Low), due dates with overdue flags, Markdown descriptions, completed tasks archived (with restore), snooze (tomorrow / next week / pick a date), sorting and filters, stats broken down by priority, an Eisenhower (urgent / important) matrix view, and recurring tasks (daily / weekly / monthly).
+Beyond the brief: an important flag (★), due dates with overdue flags, Markdown descriptions, completed tasks archived (with restore), snooze (tomorrow / next week / pick a date), sorting and filters, stats broken down by priority, an Eisenhower (urgent / important) matrix view, and recurring tasks (daily / weekly / monthly).
 
 ![UI screenshot](docs/screenshot.png)
 
@@ -53,20 +53,20 @@ All the brief's routes and sample `curl` calls work unchanged; everything added 
 | GET | `/tasks` | 200, array of tasks | 400 bad query param |
 | POST | `/tasks` | 201, the task, `Location` header | 400 `invalid_json` / `validation_error`, 413, 415 |
 | GET | `/tasks/<id>` | 200, the task | 404 |
-| PATCH | `/tasks/<id>` | 200, the task (any of `title`, `description`, `priority`, `due_date`, `recurrence`; `null` clears the due date) | 400, 404 |
+| PATCH | `/tasks/<id>` | 200, the task (any of `title`, `description`, `important`, `due_date`, `recurrence`; `null` clears the due date) | 400, 404 |
 | PUT | `/tasks/<id>/complete` | 200, completes and archives (idempotent); for a recurring task also returns `next_task` | 404 |
 | PUT | `/tasks/<id>/incomplete` | 200, restores from the archive | 404 |
 | DELETE | `/tasks/<id>` | 204 | 404 |
-| GET | `/tasks/stats` | 200, totals plus `overdue` and `by_priority` | |
+| GET | `/tasks/stats` | 200, totals plus `overdue` and `by_importance` | |
 | GET | `/health` | 200, `{"status": "ok"}` | |
 
-`GET /tasks` query parameters (all optional): `status=all|active|archived` (default `all`, as the brief says "list all"), `priority=0..3` (repeatable), `overdue=true|false`, `due_before=YYYY-MM-DD`, `sort=created_at|due_date|priority|title`, `order=asc|desc`. Every read accepts `today=YYYY-MM-DD` so "overdue" uses the caller's calendar day (the server falls back to its UTC date).
+`GET /tasks` query parameters (all optional): `status=all|active|archived` (default `all`, as the brief says "list all"), `important=true|false`, `overdue=true|false`, `due_before=YYYY-MM-DD`, `sort=created_at|due_date|important|title`, `order=asc|desc`. Every read accepts `today=YYYY-MM-DD` so "overdue" uses the caller's calendar day (the server falls back to its UTC date).
 
 Task:
 
 ```json
 {"id": 1, "title": "Write report", "completed": false, "description": "Draft **Q4**",
- "priority": 1, "due_date": "2026-12-05", "created_at": "2026-12-02T19:12:01Z",
+ "important": true, "due_date": "2026-12-05", "created_at": "2026-12-02T19:12:01Z",
  "completed_at": null, "overdue": false}
 ```
 
@@ -74,18 +74,19 @@ Stats:
 
 ```json
 {"total": 5, "completed": 1, "pending": 4, "overdue": 1,
- "by_priority": {"0": {"label": "Immediate", "total": 2, "completed": 0, "pending": 2, "overdue": 1}, "...": {}}}
+ "by_importance": {"important": {"total": 2, "completed": 0, "pending": 2, "overdue": 1},
+                   "not_important": {"total": 3, "completed": 1, "pending": 2, "overdue": 0}}}
 ```
 
 Error (every failure, including unknown routes and wrong methods):
 
 ```json
-{ "error": { "code": "validation_error", "message": "'priority' must be an integer from 0 (Immediate) to 3 (Low)", "field": "priority" } }
+{ "error": { "code": "validation_error", "message": "'important' must be true or false", "field": "important" } }
 ```
 
 ```bash
 curl -X POST http://localhost:5000/tasks -H "Content-Type: application/json" -d '{"title": "Write report"}'
-curl -X POST http://localhost:5000/tasks -H "Content-Type: application/json" -d '{"title": "Ship it", "priority": 0, "due_date": "2026-12-05"}'
+curl -X POST http://localhost:5000/tasks -H "Content-Type: application/json" -d '{"title": "Ship it", "important": true, "due_date": "2026-12-05"}'
 curl http://localhost:5000/tasks
 curl "http://localhost:5000/tasks?status=active&sort=due_date"
 curl -X PATCH http://localhost:5000/tasks/1 -H "Content-Type: application/json" -d '{"due_date": "2026-12-09"}'   # snooze
@@ -122,12 +123,12 @@ docker-compose.yml
 - **`created_at`** is added to each task (the three required fields are unchanged), for stable ordering.
 - **Titles** are trimmed and must be 1 to 200 characters. Unknown request fields are ignored; `id` and `completed` sent on create are ignored because the server owns them.
 - **Completing a task archives it.** It leaves the main list and appears under "Show completed", where it can be restored (`/incomplete`). Completing twice returns 200 and keeps the first `completed_at`. Deleting a missing id returns 404, as the brief asks.
-- **Priority** is 0 to 3 (P0 Immediate, P1 High, P2 Medium, P3 Low); new tasks default to P2.
+- **Importance is a yes/no flag** (★, default no). An earlier version had four priority levels (P0 to P3); I simplified it to two so each task has one way to be important (the flag) and one way to be urgent (its due date). See DECISIONS D-23.
 - **Due dates are calendar dates** (no time of day). Overdue means due before today and not completed. The UI sends the user's local date so this is right in their time zone.
 - **Snooze** sets a new due date: Tomorrow, Next week (next Monday), or a picked date, computed in the browser's time zone.
 - **Descriptions are Markdown**, up to 2,000 characters, rendered with raw HTML ignored, so a description can't inject script.
 - **Recurring tasks** (`daily`, `weekly`, `monthly`) need a due date. Completing one archives it and creates the next with the due date moved past today; monthly clamps to month end.
-- **Matrix view:** important = P0 or P1; urgent = overdue or due within 2 days. Both are derived, not stored.
+- **Matrix view:** important = starred; urgent = overdue or due within 2 days (derived from the due date, not stored).
 - **The browser calls the API directly** at `http://localhost:5000`, with CORS allowing `http://localhost:3000`. The browser runs on the host, so it uses the host-mapped port, not the Docker service name.
 - **The frontend container runs the Vite dev server.** Quick to set up; a production build would be served by nginx (see improvements).
 - No auth, no persistence, no deployment; none were asked for.
@@ -140,7 +141,7 @@ docker-compose.yml
 - Anything unexpected is logged with its stack trace on the server and returned as a generic `500 internal_error`, so no internals leak.
 - Status codes follow REST conventions: 201 create, 204 delete, 400 bad input, 404 unknown id, 405, 413, 415.
 
-**Validation errors name the field** (`"field": "priority"`) and query parameters are validated too (`?sort=colour` is a 400, not silently ignored).
+**Validation errors name the field** (`"field": "important"`) and query parameters are validated too (`?sort=colour` is a 400, not silently ignored).
 
 **Frontend.** `api.js` turns every non-2xx response into an `Error` carrying the server's `message`, and a network failure into "Can't reach the API at …". The UI shows it in a dismissible banner and stays usable. If adding a task fails, the typed text is kept so the user can fix it. Buttons are disabled while their request is in flight to prevent double submits.
 

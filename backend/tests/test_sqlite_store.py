@@ -6,12 +6,12 @@ from app.sqlite_store import SqliteTaskStore
 def test_data_survives_a_new_store_on_the_same_file(tmp_path):
     path = str(tmp_path / "tasks.db")
     first = SqliteTaskStore(path)
-    task = first.create("Persist me", priority=0)
+    task = first.create("Persist me", important=True)
     first.set_completed(task.id, True)
 
     reopened = SqliteTaskStore(path)
     [loaded] = reopened.list()
-    assert (loaded.title, loaded.priority, loaded.completed) == ("Persist me", 0, True)
+    assert (loaded.title, loaded.important, loaded.completed) == ("Persist me", True, True)
 
 
 def test_ids_not_reused_after_delete(tmp_path):

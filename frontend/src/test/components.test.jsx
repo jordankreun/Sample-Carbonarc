@@ -7,7 +7,7 @@ import StatsPanel from '../components/StatsPanel.jsx';
 import TaskItem from '../components/TaskItem.jsx';
 
 const task = (over = {}) => ({
-  id: 1, title: 'Write report', completed: false, description: '', priority: 2,
+  id: 1, title: 'Write report', completed: false, description: '', important: false,
   due_date: null, created_at: '', completed_at: null, overdue: false, recurrence: null, ...over,
 });
 
@@ -20,7 +20,7 @@ describe('AddTaskForm', () => {
 
     await userEvent.type(screen.getByLabelText('New task'), '  Write report  {Enter}');
     expect(onAdd).toHaveBeenCalledWith({
-      title: 'Write report', priority: 2, due_date: null, description: '', recurrence: null,
+      title: 'Write report', important: false, due_date: null, description: '', recurrence: null,
     });
     expect(screen.getByLabelText('New task')).toHaveValue(''); // cleared on success
   });
@@ -41,6 +41,13 @@ describe('TaskItem', () => {
   it('flags overdue tasks with text, not colour alone', () => {
     render(<ul><TaskItem task={task({ overdue: true, due_date: '2020-01-01' })} {...handlers()} /></ul>);
     expect(screen.getByText(/Overdue ·/)).toBeInTheDocument();
+  });
+
+  it('the star toggles importance with a PATCH', async () => {
+    const h = handlers();
+    render(<ul><TaskItem task={task()} {...h} /></ul>);
+    await userEvent.click(screen.getByRole('button', { name: 'Mark "Write report" as important' }));
+    expect(h.onSave).toHaveBeenCalledWith(1, { important: true });
   });
 
   it('archived tasks offer Restore instead of Complete', () => {
@@ -68,13 +75,13 @@ describe('TaskItem', () => {
 });
 
 describe('StatsPanel', () => {
-  it('shows totals and the per-priority breakdown', () => {
+  it('shows totals and the important / not important breakdown', () => {
     const row = (n) => ({ total: n, completed: 0, pending: n, overdue: 0 });
     render(<StatsPanel stats={{ total: 3, completed: 1, pending: 2, overdue: 1,
-      by_priority: { 0: row(1), 1: row(0), 2: row(2), 3: row(0) } }} />);
+      by_importance: { important: row(1), not_important: row(2) } }} />);
     expect(screen.getByText('Overdue', { selector: '.stat-label' }).previousSibling).toHaveTextContent('1');
-    const immediate = screen.getByRole('row', { name: /Immediate/ });
-    expect(within(immediate).getAllByRole('cell')[0]).toHaveTextContent('1');
+    const important = screen.getByRole('row', { name: /^★ Important/ });
+    expect(within(important).getAllByRole('cell')[0]).toHaveTextContent('1');
   });
 });
 
@@ -83,9 +90,9 @@ describe('MatrixView', () => {
     const today = new Date();
     const iso = today.toISOString().slice(0, 10);
     const tasks = [
-      task({ id: 1, title: 'Urgent+Important', priority: 0, due_date: iso }),
-      task({ id: 2, title: 'Important only', priority: 1 }),
-      task({ id: 3, title: 'Neither', priority: 3 }),
+      task({ id: 1, title: 'Urgent+Important', important: true, due_date: iso }),
+      task({ id: 2, title: 'Important only', important: true }),
+      task({ id: 3, title: 'Neither', important: false }),
     ];
     render(<MatrixView tasks={tasks} busyIds={new Set()} onComplete={vi.fn()} onRestore={vi.fn()}
       onDelete={vi.fn()} onSnooze={vi.fn()} onSave={vi.fn()} />);

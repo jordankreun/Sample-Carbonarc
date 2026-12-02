@@ -90,7 +90,7 @@ def complete_task(task_id: int):
     if changed and task.recurrence and task.due_date:
         # Completing a recurring task archives this one and schedules the next (N-2).
         today = v.today(request.args)
-        nxt = _store().create(task.title, task.description, task.priority,
+        nxt = _store().create(task.title, task.description, task.important,
                               next_due_date(task.due_date, task.recurrence, today), task.recurrence)
         body = resp.get_json()
         body["next_task"] = nxt.to_dict(today)

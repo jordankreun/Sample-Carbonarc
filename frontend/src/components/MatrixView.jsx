@@ -1,9 +1,9 @@
 import { isUrgent, URGENT_WITHIN_DAYS } from '../dates.js';
-import { isImportant } from '../priority.js';
+import { isImportant } from '../importance.js';
 import TaskList from './TaskList.jsx';
 
 // Eisenhower matrix (N-1). Axes are derived, not stored (D-15):
-// important = P0/P1, urgent = overdue or due within URGENT_WITHIN_DAYS days.
+// important = the user's flag, urgent = overdue or due within URGENT_WITHIN_DAYS days.
 const QUADRANTS = [
   { key: 'do', title: 'Do now', hint: 'Urgent · Important', urgent: true, important: true },
   { key: 'schedule', title: 'Schedule', hint: 'Not urgent · Important', urgent: false, important: true },
@@ -15,7 +15,7 @@ export default function MatrixView({ tasks, ...listProps }) {
   return (
     <>
       <p className="muted small">
-        Important = P0 or P1. Urgent = overdue or due within {URGENT_WITHIN_DAYS} days.
+        Important = starred. Urgent = overdue or due within {URGENT_WITHIN_DAYS} days.
       </p>
       <div className="matrix">
         {QUADRANTS.map((q) => {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { dueLabel, snoozePresets } from '../dates.js';
-import { PRIORITIES, RECURRENCES, priorityLabel, priorityShort } from '../priority.js';
+import { RECURRENCES } from '../importance.js';
 import Markdown from './Markdown.jsx';
 
 function SnoozeMenu({ task, onSnooze, disabled }) {
@@ -37,7 +37,7 @@ function SnoozeMenu({ task, onSnooze, disabled }) {
 function EditForm({ task, onSave, onCancel }) {
   const [form, setForm] = useState({
     title: task.title,
-    priority: task.priority,
+    important: task.important,
     due_date: task.due_date || '',
     description: task.description,
     recurrence: task.recurrence || '',
@@ -47,7 +47,7 @@ function EditForm({ task, onSave, onCancel }) {
     e.preventDefault();
     const ok = await onSave(task.id, {
       title: form.title.trim(),
-      priority: Number(form.priority),
+      important: form.important,
       due_date: form.due_date || null,
       description: form.description,
       recurrence: form.recurrence || null,
@@ -58,9 +58,11 @@ function EditForm({ task, onSave, onCancel }) {
     <form className="edit-form" onSubmit={submit}>
       <input aria-label="Title" value={form.title} maxLength={200} onChange={set('title')} autoFocus />
       <div className="add-row">
-        <select aria-label="Priority" value={form.priority} onChange={set('priority')}>
-          {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.short} {p.label}</option>)}
-        </select>
+        <label className="check">
+          <input type="checkbox" checked={form.important}
+            onChange={(e) => setForm((f) => ({ ...f, important: e.target.checked }))} />
+          ★ Important
+        </label>
         <input aria-label="Due date" type="date" value={form.due_date} onChange={set('due_date')} />
         <select aria-label="Repeat" value={form.recurrence} onChange={set('recurrence')}>
           {RECURRENCES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
@@ -76,6 +78,7 @@ function EditForm({ task, onSave, onCancel }) {
 }
 
 export default function TaskItem({ task, busy, onComplete, onRestore, onDelete, onSnooze, onSave }) {
+  const toggleImportant = () => onSave(task.id, { important: !task.important });
   const [editing, setEditing] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
@@ -99,9 +102,16 @@ export default function TaskItem({ task, busy, onComplete, onRestore, onDelete, 
   return (
     <li className={classes}>
       <div className="task-main">
-        <span className={`priority p${task.priority}`} title={priorityLabel(task.priority)}>
-          {priorityShort(task.priority)}
-        </span>
+        <button
+          className={task.important ? 'star on' : 'star'}
+          onClick={toggleImportant}
+          disabled={busy || task.completed}
+          aria-pressed={task.important}
+          aria-label={`${task.important ? 'Unmark' : 'Mark'} "${task.title}" as important`}
+          title={task.important ? 'Important' : 'Not important'}
+        >
+          {task.important ? '★' : '☆'}
+        </button>
         <div className="task-body">
           <span className="title">{task.title}</span>
           <div className="meta">

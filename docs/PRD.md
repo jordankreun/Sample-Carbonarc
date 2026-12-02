@@ -43,8 +43,10 @@ Build a small, working, end-to-end task manager that shows how I structure a bac
 
 ## 3. Functional requirements
 
-Priority: **P0** = required by the brief, **P1** = Jordan's added requirements (v2), **P2** = nice-to-have (see §5).
+Requirement priority: **P0** = required by the brief, **P1** = Jordan's added requirements (v2/v3), **P2** = nice-to-have (see §5). (These tags rank requirements; they are not the task field.)
 
+> **v3 (2026-12-02, Jordan):** priority P0–P3 replaced by an `important` yes/no flag (D-23). Urgency still comes only from the due date. Lines below are updated accordingly.
+>
 > **v2 (2026-12-02, Jordan's review):** added due date, priority, description, archive-on-complete, snooze, sorting, and richer stats. Every endpoint and sample `curl` in the brief still works unchanged: new fields are optional with defaults.
 
 ### 3.1 Data model
@@ -57,7 +59,7 @@ Priority: **P0** = required by the brief, **P1** = Jordan's added requirements (
   "title": "Write report",
   "completed": false,
   "description": "Draft **Q4** numbers",
-  "priority": 2,
+  "important": false,
   "due_date": "2026-12-05",
   "created_at": "2026-12-02T19:30:00Z",
   "completed_at": null,
@@ -71,7 +73,7 @@ Priority: **P0** = required by the brief, **P1** = Jordan's added requirements (
 | `title` | string | Required, trimmed, 1 to 200 chars | |
 | `completed` | bool | Set by `/complete` (and `/incomplete`) | `false` |
 | `description` | string | Optional, ≤ 2,000 chars, Markdown text (rendering: decision D-14) | `""` |
-| `priority` | int 0 to 3 | 0 = P0 Immediate, 1 = P1 High, 2 = P2 Medium, 3 = P3 Low. Integers so sorting is natural | `2` |
+| `important` | bool | The user's "this matters" flag (★). Strict JSON `true`/`false` | `false` |
 | `due_date` | `YYYY-MM-DD` or `null` | Calendar date, no time (decision D-18) | `null` |
 | `created_at` | ISO-8601 UTC | Server-set | now |
 | `completed_at` | ISO-8601 UTC or `null` | Set on complete, cleared on undo | `null` |
@@ -87,19 +89,19 @@ Priority: **P0** = required by the brief, **P1** = Jordan's added requirements (
 - 200 with a JSON array. With no query parameters it returns **all** tasks, as the brief requires.
 - Optional filters (P1):
   - `status=active|archived|all` (default `all`; the UI asks for `active`).
-  - `priority=0..3` (repeatable).
+  - `important=true|false`.
   - `overdue=true`.
   - `due_before=YYYY-MM-DD` (upcoming: due on or before a date).
-- Optional `sort=due_date|priority|created_at|title` with `order=asc|desc`. Default `created_at` ascending (creation order, as before). For `due_date`, tasks with no due date sort last; ties break by priority, then id.
+- Optional `sort=due_date|important|created_at|title` with `order=asc|desc`. Default `created_at` ascending (creation order, as before). For `due_date`, tasks with no due date sort last; ties put important first, then id.
 - Invalid filter or sort values → `400 validation_error` naming the parameter.
 
 **FR-3 (P0) Create task** `POST /tasks`
-- Body: `{"title": "..."}` is enough (brief's sample `curl` unchanged). Optional: `description`, `priority`, `due_date`.
+- Body: `{"title": "..."}` is enough (brief's sample `curl` unchanged). Optional: `description`, `important`, `due_date`, `recurrence`.
 - 201 with the created task and a `Location: /tasks/<id>` header.
 - Validation (400 `validation_error` with `field`):
   - `title`: required string, non-blank after trim, ≤ 200.
   - `description`: string ≤ 2,000 (or `null` → `""`).
-  - `priority`: integer 0 to 3 (booleans rejected).
+  - `important`: `true` or `false` only (not 1/0 or strings).
   - `due_date`: `YYYY-MM-DD` real calendar date, or `null`. Past dates are allowed (you can log something already overdue).
 - Body not JSON → 415; malformed JSON or not an object → `400 invalid_json`.
 - Unknown fields ignored; `id`, `completed`, `created_at`, `completed_at` are server-owned and ignored.
@@ -110,25 +112,23 @@ Priority: **P0** = required by the brief, **P1** = Jordan's added requirements (
 
 **FR-5 (P0) Delete task** `DELETE /tasks/<id>` → 204; unknown id → 404.
 
-**FR-5a (P1) Update task** `PATCH /tasks/<id>` with any subset of `title`, `description`, `priority`, `due_date` (send `null` to clear the due date). Same validation as create. Empty body or no known fields → `400 validation_error`. 200 with the updated task. Completion is not patchable here; it keeps its own routes so the brief's `/complete` stays the single way in.
+**FR-5a (P1) Update task** `PATCH /tasks/<id>` with any subset of `title`, `description`, `important`, `due_date`, `recurrence` (send `null` to clear the due date). Same validation as create. Empty body or no known fields → `400 validation_error`. 200 with the updated task. Completion is not patchable here; it keeps its own routes so the brief's `/complete` stays the single way in.
 
 **FR-5b (P1) Snooze.** Snooze moves `due_date` (decision D-17). The UI offers **Tomorrow**, **Next week** (next Monday), and **Pick a date**; each sends `PATCH /tasks/<id>` with `{"due_date": "<date>"}` computed in the user's local time zone.
 
 **FR-6 (P0/P1) Stats** `GET /tasks/stats` (optional `?today=`)
-- 200 with the brief's three fields unchanged at the top level, plus `overdue` and a per-priority breakdown:
+- 200 with the brief's three fields unchanged at the top level, plus `overdue` and an important / not important breakdown:
 
 ```json
 {
   "total": 7, "completed": 2, "pending": 5, "overdue": 1,
-  "by_priority": {
-    "0": {"label": "Immediate", "total": 1, "completed": 0, "pending": 1, "overdue": 1},
-    "1": {"label": "High",      "total": 2, "completed": 1, "pending": 1, "overdue": 0},
-    "2": {"label": "Medium",    "total": 3, "completed": 1, "pending": 2, "overdue": 0},
-    "3": {"label": "Low",       "total": 1, "completed": 0, "pending": 1, "overdue": 0}
+  "by_importance": {
+    "important":     {"total": 3, "completed": 1, "pending": 2, "overdue": 1},
+    "not_important": {"total": 4, "completed": 1, "pending": 3, "overdue": 0}
   }
 }
 ```
-- Invariants: `total = completed + pending`; `overdue ≤ pending`; per-priority rows sum to the top level. All four priorities are always present (zeros included) so clients don't special-case missing keys.
+- Invariants: `total = completed + pending`; `overdue ≤ pending`; the two rows sum to the top level. Both rows are always present (zeros included).
 
 **FR-7 (P1) Health** `GET /health` → 200 `{"status": "ok"}`.
 
@@ -138,25 +138,25 @@ Priority: **P0** = required by the brief, **P1** = Jordan's added requirements (
 
 ### 3.3 Frontend (http://localhost:3000)
 
-**FR-10 (P0) Task list.** Shows **active** tasks by default. Each row: priority badge (P0 to P3, colour plus text), title, due date ("Due Fri, Dec 5", "Due today", or **"Overdue · 2 days"** in red with an icon, not colour alone), and a short description preview. Empty state message.
+**FR-10 (P0) Task list.** Shows **active** tasks by default. Each row: a star toggle (☆/★, click to mark important), title, due date ("Due Fri, Dec 5", "Due today", or **"Overdue · 2 days"** in red with an icon, not colour alone), and a short description preview. Empty state message.
 
 **FR-10a (P1) Show archived toggle.** A toggle "Show completed (n)" reveals archived tasks in a separate, dimmed section below, each with **Restore** (undo complete) and **Delete**.
 
-**FR-10b (P1) Sort control.** Sort by Due date (default for the UI), Priority, Created, Title.
+**FR-10b (P1) Sort control.** Sort by Due date (default for the UI), Important first, Newest, Title.
 
-**FR-10c (P1) Filter chips.** All / Overdue / Due this week, and by priority.
+**FR-10c (P1) Filter chips.** All / Overdue / ★ Important / Due this week.
 
-**FR-11 (P0/P1) Add form.** Title (required) plus optional priority (select, default P2 Medium), due date (date picker), and description (textarea, Markdown supported, shown under "More details" to keep quick-add fast). Enter in the title submits. Shows server validation messages.
+**FR-11 (P0/P1) Add form.** Title (required) plus an optional ★ Important checkbox, due date (date picker), and description (textarea, Markdown supported, shown under "More details" to keep quick-add fast). Enter in the title submits. Shows server validation messages.
 
 **FR-12 (P0) Complete button** on each active task. Completing animates the row fading out of the active list into the archive (FR-10a).
 
-**FR-12a (P1) Edit.** Click a task to edit title, priority, due date and description inline (PATCH).
+**FR-12a (P1) Edit.** Click a task to edit title, importance, due date, repeat and description inline (PATCH).
 
 **FR-12b (P1) Snooze menu** on each active task: Tomorrow / Next week / Pick a date.
 
 **FR-13 (P0) Delete button** on each task.
 
-**FR-14 (P0/P1) Stats panel.** Total, Completed, Pending, **Overdue**, plus a compact per-priority table (rows P0 to P3, columns pending / overdue / completed).
+**FR-14 (P0/P1) Stats panel.** Total, Completed, Pending, **Overdue**, plus a compact table with rows Important / Not important and columns pending / overdue / completed / total.
 
 **FR-15 (P1) Loading and error states.** Unchanged: loading indicator; dismissible error banner with the server's message; UI stays usable.
 
@@ -226,7 +226,7 @@ Full trade-offs in `docs/DECISIONS.md`.
 | ID | Decision | Recommendation |
 |---|---|---|
 | D-14 | Description format: plain text / **Markdown rendered safely** / WYSIWYG rich text | Markdown text, rendered with `react-markdown` (raw HTML disabled, so no XSS path). Rich editing without the XSS and time cost of an HTML editor |
-| D-15 | Eisenhower axes: **derived** / explicit flags | Important = P0 or P1; urgent = overdue or due within 2 days. No extra fields to keep in sync |
+| D-15 | Eisenhower axes: **derived** / explicit flags | Important = the ★ flag (v3; was P0 or P1); urgent = overdue or due within 2 days. No extra fields to keep in sync |
 | D-16 | Archive: **derived from `completed` (+ `completed_at`)** / separate `archived` state | Derived: one source of truth, brief's `/complete` route archives with no extra call |
 | D-17 | API evolution: **optional fields + `PATCH` + `/incomplete`; snooze is a PATCH of `due_date`** / dedicated `/snooze` endpoint | Brief's routes and `curl`s unchanged; one generic update route; client computes preset dates in the user's time zone |
 | D-18 | Due date: **date only, "today" from client** / full datetime | Date-only matches "due Friday"; client sends `today` so overdue is right in the user's time zone |
@@ -236,9 +236,9 @@ Full trade-offs in `docs/DECISIONS.md`.
 | Requirement | Check |
 |---|---|
 | FR-2 to FR-6, FR-4a, FR-5a | pytest happy-path test per route; sample `curl` calls from the brief all succeed against the running compose stack |
-| FR-3 / FR-5a validation | pytest: title rules, priority range and type, bad and impossible dates (2026-02-30), description length, empty PATCH |
-| FR-2 filters and sort | pytest: status, priority, overdue, due_before, sort orders, nulls last, bad values |
-| FR-6 stats | pytest: invariants hold; overdue uses `today`; all priorities present |
+| FR-3 / FR-5a validation | pytest: title rules, `important` must be a real boolean, bad and impossible dates (2026-02-30), description length, empty PATCH |
+| FR-2 filters and sort | pytest: status, important, overdue, due_before, sort orders, nulls last, bad values |
+| FR-6 stats | pytest: invariants hold; overdue uses `today`; both importance rows present |
 | FR-4, FR-5 404s | pytest: unknown id for complete and delete |
 | FR-8 | pytest: every error response has `error.code` and `error.message`; unknown route and wrong method return JSON |
 | FR-10 to FR-16 | Manual click-through in browser at :3000: add, complete, delete, stats update, API-down banner |
@@ -252,7 +252,7 @@ Full trade-offs in `docs/DECISIONS.md`.
 - A1. Single process, in-memory; data resets on restart (brief allows it).
 - A2. Integer ids are fine and match the sample `curl` (`/tasks/1`).
 - A3. "Complete" means archived. Undo is an added route (`/incomplete`); the brief's `/complete` is unchanged.
-- A6. Priority is 0 to 3 (P0 Immediate to P3 Low); new tasks default to P2 Medium.
+- A6. Importance is a yes/no flag, default no (v3; replaced P0–P3).
 - A7. Snooze presets: Tomorrow = today + 1; Next week = next Monday; both in the user's local time zone.
 - A4. Reviewers run Docker Desktop or Docker Engine with Compose v2; `docker-compose` v1 syntax still works with the file.
 - A5. Ports 3000 and 5000 are free on the host. (macOS AirPlay Receiver uses 5000; README notes how to free it.)

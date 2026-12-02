@@ -101,7 +101,7 @@ The store lives in process memory, so several worker processes would each hold d
 
 ## D-15. Eisenhower quadrant axes — Decided (Jordan, 2026-12-02): derived
 
-- **Derived (recommended):** *important* = priority P0 or P1; *urgent* = overdue or due within 2 days (today, tomorrow). No new fields, so a task can't be "urgent" with a due date next month. The 2-day window is a single constant.
+- **Derived (recommended):** *important* = priority P0 or P1 (v3: now the ★ `important` flag, see D-23); *urgent* = overdue or due within 2 days (today, tomorrow). No new fields, so a task can't be "urgent" with a due date next month. The 2-day window is a single constant.
 - **Explicit `urgent`/`important` flags:** user controls placement directly, but duplicates information already in priority and due date, and the two can contradict each other (P3 Low but flagged important).
 
 ## D-16. Archive — Decided (Jordan, 2026-12-02): derived from completion
@@ -123,7 +123,7 @@ The store lives in process memory, so several worker processes would each hold d
 - The server doesn't know the user's "today", so list and stats accept `?today=YYYY-MM-DD` from the UI; without it the server uses its UTC date (fine for `curl`).
 - **Alternative: full datetime with time zone:** supports "due 3pm" but needs time pickers, tz storage and conversions. Out of scope for 2 hours.
 
-## D-19. Priority as integers 0–3 — Applied
+## D-19. Priority as integers 0–3 — Superseded by D-23
 
 0 = P0 Immediate … 3 = P3 Low, default P2 Medium. Integers sort naturally and match the "P0" label convention; labels live in one map. Alternative: strings ("high"), which need a custom sort order.
 
@@ -152,3 +152,16 @@ The store lives in process memory, so several worker processes would each hold d
 - One connection shared across threads behind a lock (same concurrency model as the memory store). Fine for one process; a real deployment would use a connection per request and Postgres.
 - `AUTOINCREMENT` keeps ids from being reused after delete, matching the in-memory behaviour.
 - Filtering, sorting and stats still run in Python over all rows; at scale they'd move into SQL `WHERE`/`ORDER BY`/`GROUP BY`.
+
+## D-23. Two-level importance instead of P0–P3 — Decided (Jordan, 2026-12-02)
+
+Jordan asked to simplify priority to "urgent / not urgent". The catch: the matrix (D-15) already derives *urgent* from the due date, so a manual urgent flag would give urgency two meanings that can disagree (flagged "not urgent" but due today) and leave the matrix with nothing to say what's *important*.
+
+| Option | Effect |
+|---|---|
+| **`important` yes/no; urgency stays derived from the due date (chosen)** | Simple two-level choice; each axis has exactly one source; matrix unchanged in meaning |
+| `urgent` yes/no replacing priority | Matches the original wording, but conflicts with date-based urgency and removes the matrix's important axis |
+| Keep P0–P3 | No work, common convention (bug trackers), but four levels for a personal list is more than people use |
+
+**Changes:** `priority` (int) → `important` (bool, strict JSON `true`/`false`, default `false`); `?important=true|false` filter; `sort=important` (important first); stats `by_importance: {important, not_important}`; UI star toggle (click ☆/★ on a task), checkbox in add/edit, "★ Important" filter chip. ~20 minutes including tests.
+**Trade-off accepted:** less granularity (no "high vs immediate"). The due date carries the time pressure instead.

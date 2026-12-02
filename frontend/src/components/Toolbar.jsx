@@ -1,14 +1,13 @@
-import { PRIORITIES } from '../priority.js';
-
 export const FILTERS = [
   { value: 'all', label: 'All' },
   { value: 'overdue', label: 'Overdue' },
+  { value: 'important', label: '★ Important' },
   { value: 'week', label: 'Due this week' },
 ];
 
 export const SORTS = [
   { value: 'due_date', label: 'Due date' },
-  { value: 'priority', label: 'Priority' },
+  { value: 'important', label: 'Important first' },
   { value: 'created_at', label: 'Newest first' },
   { value: 'title', label: 'Title' },
 ];
@@ -25,13 +24,6 @@ export default function Toolbar({ view, onChange }) {
           </button>
         ))}
       </div>
-      <label>
-        Priority{' '}
-        <select value={view.priority} onChange={set('priority')}>
-          <option value="">Any</option>
-          {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.short} {p.label}</option>)}
-        </select>
-      </label>
       <label>
         Sort{' '}
         <select value={view.sort} onChange={set('sort')}>

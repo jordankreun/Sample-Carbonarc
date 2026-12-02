@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { todayISO } from '../dates.js';
-import { DEFAULT_PRIORITY, PRIORITIES, RECURRENCES } from '../priority.js';
+import { RECURRENCES } from '../importance.js';
 
 const MAX_TITLE_LENGTH = 200; // mirrors the API's limits
 const MAX_DESCRIPTION_LENGTH = 2000;
 
-const EMPTY = { title: '', priority: DEFAULT_PRIORITY, due_date: '', description: '', recurrence: '' };
+const EMPTY = { title: '', important: false, due_date: '', description: '', recurrence: '' };
 
 export default function AddTaskForm({ onAdd }) {
   const [form, setForm] = useState(EMPTY);
@@ -25,7 +25,7 @@ export default function AddTaskForm({ onAdd }) {
     setSubmitting(true);
     const ok = await onAdd({
       title: trimmed,
-      priority: Number(form.priority),
+      important: form.important,
       due_date: form.due_date || null,
       description: form.description,
       recurrence: form.recurrence || null,
@@ -47,12 +47,15 @@ export default function AddTaskForm({ onAdd }) {
           onChange={set('title')}
           autoFocus
         />
-        <label htmlFor="new-priority" className="visually-hidden">Priority</label>
-        <select id="new-priority" value={form.priority} onChange={set('priority')}>
-          {PRIORITIES.map((p) => (
-            <option key={p.value} value={p.value}>{p.short} {p.label}</option>
-          ))}
-        </select>
+        <label className="check">
+          <input
+            type="checkbox"
+            id="new-important"
+            checked={form.important}
+            onChange={(e) => setForm((f) => ({ ...f, important: e.target.checked }))}
+          />
+          ★ Important
+        </label>
         <label htmlFor="new-due" className="visually-hidden">Due date</label>
         <input id="new-due" type="date" value={form.due_date} onChange={set('due_date')} />
         <button type="submit" disabled={!trimmed || submitting}>
