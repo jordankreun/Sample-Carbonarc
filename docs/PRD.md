@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Draft for Jordan's review |
+| Status | v2: Jordan's review changes added; D-14 to D-18 awaiting decision |
 | Date | 2026-12-02 |
 | Time box | ~2 hours total (started ~11:03 AM PT) |
 | Process | AI-DLC `poc` scope: intent → requirements (this doc) → code generation → build and test |
@@ -43,96 +43,141 @@ Build a small, working, end-to-end task manager that shows how I structure a bac
 
 ## 3. Functional requirements
 
-Priority: **P0** = required by the brief, **P1** = strongly expected / cheap quality, **P2** = nice-to-have (see §5).
+Priority: **P0** = required by the brief, **P1** = Jordan's added requirements (v2), **P2** = nice-to-have (see §5).
+
+> **v2 (2026-12-02, Jordan's review):** added due date, priority, description, archive-on-complete, snooze, sorting, and richer stats. Every endpoint and sample `curl` in the brief still works unchanged: new fields are optional with defaults.
 
 ### 3.1 Data model
 
-**FR-1 (P0) Task shape.** Every task returned by the API is JSON:
+**FR-1 (P0/P1) Task shape.** Every task returned by the API is JSON:
 
 ```json
-{ "id": 1, "title": "Write report", "completed": false, "created_at": "2026-12-02T19:30:00Z" }
+{
+  "id": 1,
+  "title": "Write report",
+  "completed": false,
+  "description": "Draft **Q4** numbers",
+  "priority": 2,
+  "due_date": "2026-12-05",
+  "created_at": "2026-12-02T19:30:00Z",
+  "completed_at": null,
+  "overdue": false
+}
 ```
 
-- `id`: integer, assigned by the server, auto-incrementing from 1, never reused after delete within a process lifetime.
-- `title`: string, trimmed of surrounding whitespace.
-- `completed`: boolean, `false` on create.
-- `created_at`: ISO-8601 UTC string, set by the server. (Additive field; the brief's three fields are unchanged. Lets the UI sort and gives tests a stable order.)
+| Field | Type | Rules | Default |
+|---|---|---|---|
+| `id` | int | Server-assigned, auto-increment, never reused | |
+| `title` | string | Required, trimmed, 1 to 200 chars | |
+| `completed` | bool | Set by `/complete` (and `/incomplete`) | `false` |
+| `description` | string | Optional, ≤ 2,000 chars, Markdown text (rendering: decision D-14) | `""` |
+| `priority` | int 0 to 3 | 0 = P0 Immediate, 1 = P1 High, 2 = P2 Medium, 3 = P3 Low. Integers so sorting is natural | `2` |
+| `due_date` | `YYYY-MM-DD` or `null` | Calendar date, no time (decision D-18) | `null` |
+| `created_at` | ISO-8601 UTC | Server-set | now |
+| `completed_at` | ISO-8601 UTC or `null` | Set on complete, cleared on undo | `null` |
+| `overdue` | bool, derived | `due_date < today` and not completed. Not stored | |
+
+**FR-1a Archive.** A completed task is "archived": it leaves the main list but stays retrievable and filterable (decision D-16). Undo complete brings it back.
+
+**FR-1b Today.** "Today" (for overdue and upcoming) is the client's local date when the client sends `?today=YYYY-MM-DD`, otherwise the server's UTC date (decision D-18).
 
 ### 3.2 Backend API (base URL `http://localhost:5000`)
 
 **FR-2 (P0) List tasks** `GET /tasks`
-- 200 with a JSON array of tasks, ordered by `id` ascending (creation order).
-- Empty store returns `[]`.
+- 200 with a JSON array. With no query parameters it returns **all** tasks, as the brief requires.
+- Optional filters (P1):
+  - `status=active|archived|all` (default `all`; the UI asks for `active`).
+  - `priority=0..3` (repeatable).
+  - `overdue=true`.
+  - `due_before=YYYY-MM-DD` (upcoming: due on or before a date).
+- Optional `sort=due_date|priority|created_at|title` with `order=asc|desc`. Default `created_at` ascending (creation order, as before). For `due_date`, tasks with no due date sort last; ties break by priority, then id.
+- Invalid filter or sort values → `400 validation_error` naming the parameter.
 
 **FR-3 (P0) Create task** `POST /tasks`
-- Body: `{"title": "<string>"}` with `Content-Type: application/json`.
-- 201 with the created task. `Location: /tasks/<id>` header.
-- Validation (400 with the error shape in FR-8):
-  - Body missing, not JSON, or not a JSON object → `400 invalid_json`.
-  - `title` missing → `400 validation_error`, `field: "title"`.
-  - `title` not a string → `400 validation_error`.
-  - `title` empty or whitespace only after trimming → `400 validation_error`.
-  - `title` longer than 200 characters after trimming → `400 validation_error`.
-- Unknown extra fields are ignored (lenient input, strict output).
-- Client-supplied `id` or `completed` are ignored; the server owns them.
+- Body: `{"title": "..."}` is enough (brief's sample `curl` unchanged). Optional: `description`, `priority`, `due_date`.
+- 201 with the created task and a `Location: /tasks/<id>` header.
+- Validation (400 `validation_error` with `field`):
+  - `title`: required string, non-blank after trim, ≤ 200.
+  - `description`: string ≤ 2,000 (or `null` → `""`).
+  - `priority`: integer 0 to 3 (booleans rejected).
+  - `due_date`: `YYYY-MM-DD` real calendar date, or `null`. Past dates are allowed (you can log something already overdue).
+- Body not JSON → 415; malformed JSON or not an object → `400 invalid_json`.
+- Unknown fields ignored; `id`, `completed`, `created_at`, `completed_at` are server-owned and ignored.
 
-**FR-4 (P0) Complete task** `PUT /tasks/<id>/complete`
-- 200 with the updated task, `completed: true`.
-- Idempotent: completing an already completed task returns 200 with the same task.
-- `<id>` not an integer → 404 (Flask's `<int:id>` converter does not match) with the JSON error shape.
-- Unknown id → `404 not_found`.
-- No request body required; any body is ignored.
+**FR-4 (P0) Complete task** `PUT /tasks/<id>/complete` → 200 with the task, `completed: true`, `completed_at` set (archived). Idempotent (completing again keeps the original `completed_at`). Unknown id → 404.
 
-**FR-5 (P0) Delete task** `DELETE /tasks/<id>`
-- 204 No Content on success.
-- Unknown id → `404 not_found` (deleting twice returns 404 the second time; see DECISIONS for 204-vs-404 trade-off).
+**FR-4a (P1) Undo complete** `PUT /tasks/<id>/incomplete` → 200, `completed: false`, `completed_at: null` (unarchived). Idempotent. Unknown id → 404.
 
-**FR-6 (P0) Stats** `GET /tasks/stats`
-- 200 with `{"total": n, "completed": c, "pending": p}` where `total = completed + pending`.
-- Computed from the store on each request (no cached counters to drift).
-- Route must not be shadowed by `/tasks/<id>` (it is not, because ids are `<int:...>`).
+**FR-5 (P0) Delete task** `DELETE /tasks/<id>` → 204; unknown id → 404.
 
-**FR-7 (P1) Health** `GET /health`
-- 200 `{"status": "ok"}`. Used by the compose healthcheck so the frontend waits for a live API.
+**FR-5a (P1) Update task** `PATCH /tasks/<id>` with any subset of `title`, `description`, `priority`, `due_date` (send `null` to clear the due date). Same validation as create. Empty body or no known fields → `400 validation_error`. 200 with the updated task. Completion is not patchable here; it keeps its own routes so the brief's `/complete` stays the single way in.
 
-**FR-8 (P0) Error shape.** Every error response, including Flask's own 404/405/500, is JSON:
+**FR-5b (P1) Snooze.** Snooze moves `due_date` (decision D-17). The UI offers **Tomorrow**, **Next week** (next Monday), and **Pick a date**; each sends `PATCH /tasks/<id>` with `{"due_date": "<date>"}` computed in the user's local time zone.
+
+**FR-6 (P0/P1) Stats** `GET /tasks/stats` (optional `?today=`)
+- 200 with the brief's three fields unchanged at the top level, plus `overdue` and a per-priority breakdown:
 
 ```json
-{ "error": { "code": "not_found", "message": "Task 42 not found" } }
+{
+  "total": 7, "completed": 2, "pending": 5, "overdue": 1,
+  "by_priority": {
+    "0": {"label": "Immediate", "total": 1, "completed": 0, "pending": 1, "overdue": 1},
+    "1": {"label": "High",      "total": 2, "completed": 1, "pending": 1, "overdue": 0},
+    "2": {"label": "Medium",    "total": 3, "completed": 1, "pending": 2, "overdue": 0},
+    "3": {"label": "Low",       "total": 1, "completed": 0, "pending": 1, "overdue": 0}
+  }
+}
 ```
+- Invariants: `total = completed + pending`; `overdue ≤ pending`; per-priority rows sum to the top level. All four priorities are always present (zeros included) so clients don't special-case missing keys.
 
-Validation errors add `"field": "title"`. Codes used: `invalid_json` (400), `validation_error` (400), `not_found` (404), `method_not_allowed` (405), `unsupported_media_type` (415, if body is not JSON content type), `internal_error` (500, no stack trace leaked).
+**FR-7 (P1) Health** `GET /health` → 200 `{"status": "ok"}`.
 
-**FR-9 (P1) CORS / cross-origin.** The browser UI on port 3000 can call the API (mechanism is an open decision, see §6 D-3).
+**FR-8 (P0) Error shape.** Unchanged: every error is `{"error": {"code", "message", "field"?}}`; codes `invalid_json`, `validation_error`, `not_found`, `method_not_allowed`, `payload_too_large`, `unsupported_media_type`, `internal_error`.
+
+**FR-9 (P1) CORS** for the UI origin, now including `PATCH`.
 
 ### 3.3 Frontend (http://localhost:3000)
 
-**FR-10 (P0) Task list.** Shows every task with its title and a clear completion status (checkbox-style indicator plus strikethrough text for completed). Empty state message when there are no tasks.
+**FR-10 (P0) Task list.** Shows **active** tasks by default. Each row: priority badge (P0 to P3, colour plus text), title, due date ("Due Fri, Dec 5", "Due today", or **"Overdue · 2 days"** in red with an icon, not colour alone), and a short description preview. Empty state message.
 
-**FR-11 (P0) Add form.** Text input plus "Add" button. Submits on Enter. Trims input; button disabled while the input is blank or a request is in flight. Clears the input on success and keeps focus for fast entry. Shows the server's validation message if the API rejects it (for example, too long).
+**FR-10a (P1) Show archived toggle.** A toggle "Show completed (n)" reveals archived tasks in a separate, dimmed section below, each with **Restore** (undo complete) and **Delete**.
 
-**FR-12 (P0) Complete button** on each pending task. Completed tasks show the status instead of the button (or a disabled button).
+**FR-10b (P1) Sort control.** Sort by Due date (default for the UI), Priority, Created, Title.
+
+**FR-10c (P1) Filter chips.** All / Overdue / Due this week, and by priority.
+
+**FR-11 (P0/P1) Add form.** Title (required) plus optional priority (select, default P2 Medium), due date (date picker), and description (textarea, Markdown supported, shown under "More details" to keep quick-add fast). Enter in the title submits. Shows server validation messages.
+
+**FR-12 (P0) Complete button** on each active task. Completing animates the row fading out of the active list into the archive (FR-10a).
+
+**FR-12a (P1) Edit.** Click a task to edit title, priority, due date and description inline (PATCH).
+
+**FR-12b (P1) Snooze menu** on each active task: Tomorrow / Next week / Pick a date.
 
 **FR-13 (P0) Delete button** on each task.
 
-**FR-14 (P0) Stats panel.** Visible section with Total, Completed, Pending. Always matches the list after any action.
+**FR-14 (P0/P1) Stats panel.** Total, Completed, Pending, **Overdue**, plus a compact per-priority table (rows P0 to P3, columns pending / overdue / completed).
 
-**FR-15 (P1) Loading and error states.** Initial load indicator. If the API is unreachable or returns an error, show a dismissible, human-readable banner (not a silent failure or a console-only error). The UI stays usable after an error.
+**FR-15 (P1) Loading and error states.** Unchanged: loading indicator; dismissible error banner with the server's message; UI stays usable.
 
-**FR-16 (P0) Uses the HTTP API.** All state comes from the backend; the UI keeps no tasks of its own beyond a render cache. Reloading the page shows the same data.
+**FR-16 (P0) Uses the HTTP API.** Server is the source of truth; refetch list and stats after each change.
 
 ### 3.4 Packaging
 
 **FR-17 (P0)** `backend/Dockerfile` builds and runs the Flask API, exposed on 5000.
 **FR-18 (P0)** `frontend/Dockerfile` builds and serves the React app, exposed on 3000.
-**FR-19 (P0)** Root `docker-compose.yml` builds both services, wires the frontend to the backend, and the whole app starts with `docker-compose up --build` (also works with `docker compose`).
+**FR-19 (P0)** Root `docker-compose.yml` builds both services, wires the frontend to the backend, and the whole app starts with `docker-compose up --build`.
 
 ### 3.5 Documentation
 
-**FR-20 (P0)** `README.md` covers: how to build and run (Docker and local), API reference with the sample `curl` calls, assumptions and simplifications, and answers to: how API errors are handled, what tests I'd write with more time, what I'd improve with an extra hour.
-**FR-21 (P1)** `docs/DECISIONS.md` lists each decision, the options, the trade-offs and the choice.
+**FR-20 (P0)** `README.md`: build and run, API reference with sample `curl` calls, assumptions, and the three answers.
+**FR-21 (P1)** `docs/DECISIONS.md`: each decision with options, trade-offs and the choice.
 
----
+### 3.6 Out of scope (by decision)
+
+- Kanban boards, projects, tags, multiple lists. This stays a single list app.
+- Due times (hour/minute) and reminders/notifications.
+- Rich-text WYSIWYG editing (see D-14).
 
 ## 4. Non-functional requirements
 
@@ -142,7 +187,7 @@ Validation errors add `"field": "title"`. Codes used: `invalid_json` (400), `val
 | NFR-2 | Startup | Both containers healthy within ~60 s on a warm Docker cache. Frontend container starts after the API healthcheck passes. | `docker compose ps` shows healthy |
 | NFR-3 | Correctness | Store operations are thread-safe (a `threading.Lock` guards the dict and id counter), so concurrent requests can't create duplicate ids or lost updates. | Code review; unit test on store |
 | NFR-4 | API consistency | 100% of responses are JSON with `Content-Type: application/json` (except 204). Status codes follow REST conventions (201 create, 204 delete, 400/404/405). | pytest |
-| NFR-5 | Security (baseline) | No stack traces or internals in error responses. Input length bounded (title ≤ 200 chars; request body capped via `MAX_CONTENT_LENGTH`, e.g. 16 KB). React escapes output by default, so titles can't inject HTML. Containers run as non-root where cheap. Debug mode off in Docker. | pytest for 500 shape and length; Dockerfile review |
+| NFR-5 | Security (baseline) | No stack traces or internals in error responses. Input length bounded (title ≤ 200 chars; request body capped via `MAX_CONTENT_LENGTH`, e.g. 16 KB). React escapes output by default, so titles can't inject HTML; descriptions are rendered as Markdown with raw HTML disabled and no `dangerouslySetInnerHTML`. Containers run as non-root where cheap. Debug mode off in Docker. | pytest for 500 shape and length; Dockerfile review |
 | NFR-6 | Maintainability | Routes depend on a `TaskStore` interface, not a dict. Swapping to SQLite/Postgres means a new store class, no route changes. App factory (`create_app()`) so tests get a fresh, isolated app. | Code structure |
 | NFR-7 | Testability | pytest suite runs in under 5 s with no network and no Docker: `cd backend && pytest`. Covers happy paths and every error case in FR-3 to FR-6 and FR-8. | CI-less local run |
 | NFR-8 | Performance | Not a goal beyond "instant" at demo scale: each request is O(n) at worst over an in-memory dict; fine for thousands of tasks. | n/a |
@@ -155,46 +200,45 @@ Validation errors add `"field": "title"`. Codes used: `invalid_json` (400), `val
 
 ## 5. Nice-to-have requirements (time permitting)
 
-Ordered by value per minute. Each is independent, so we can stop anywhere.
+Ordered by Jordan's priority, then value per minute. Each is independent, so we can stop anywhere.
 
-| # | Feature | Value | Est. | Notes |
-|---|---|---|---|---|
-| N-1 | **Undo complete** (`PUT /tasks/<id>/incomplete` or a toggle) | Real-world need; shows API design thinking | 10 min | Keep `/complete` exactly as specified; add a sibling route rather than changing it |
-| N-2 | **Filters** All / Active / Completed in the UI | Common UX, client-only | 10 min | Could also be `GET /tasks?completed=true` server-side |
-| N-3 | **Optimistic UI with rollback** | Snappy feel; shows state-management maturity | 15 min | Roll back and show the error banner if the API fails |
-| N-4 | **Edit title** `PATCH /tasks/<id>` | Completes CRUD | 15 min | Same validation as create |
-| N-5 | **Frontend tests** (Vitest + Testing Library) for the add flow and stats | Shows testing beyond the API | 15 min | |
-| N-6 | **Multi-stage nginx build** for the frontend | Production-like, small image | 15 min | Ties to decision D-3 |
-| N-7 | **Pluggable SQLite store** via env var `STORE=sqlite` | Proves the store interface pays off; data survives restarts | 20 min | |
-| N-8 | **GitHub Actions CI** running pytest | Signals good habits | 10 min | |
-| N-9 | Request logging with request ids | Operability | 10 min | |
-| N-10 | OpenAPI spec (`docs/openapi.yaml`) | API contract for reviewers | 15 min | |
-
-Recommendation: N-1, N-2 and N-3 if time allows, since reviewers see them immediately in the UI.
-
----
-
-## 6. Open decisions (need Jordan's call)
-
-Full trade-offs in `docs/DECISIONS.md`. Recommendation in **bold**.
-
-| ID | Decision | Options | Recommendation |
+| # | Feature | Notes | Est. |
 |---|---|---|---|
-| D-1 | React tooling | **Vite** / Create React App | Vite: CRA is deprecated (React docs no longer recommend it), Vite builds in seconds |
-| D-2 | Stats in the UI | **Refetch `/tasks/stats` after each change** / compute on client | Refetch: server is the single source of truth, and it exercises the stats endpoint the brief asks for |
-| D-3 | How the browser reaches the API | **Flask CORS for `http://localhost:3000`, UI calls `http://localhost:5000`** / dev-server proxy / nginx serving the build and proxying `/api` | CORS: explicit, matches the brief's ports, works the same in and out of Docker, fewest moving parts |
-| D-4 | Frontend container | **Vite dev server** / nginx serving a static build | Dev server for speed now; nginx is N-6 |
-| D-5 | Delete of a missing id | **404** / idempotent 204 | 404: the brief explicitly says "404 on missing ID" |
-| D-6 | Language for the UI | **JavaScript (JSX)** / TypeScript | JS: brief says JavaScript, fewer files in 2 hours; TS mentioned as an improvement |
+| N-1 | **Eisenhower (4-quadrant) view** | Toggle between List and Matrix. Quadrants: Do now (urgent + important), Schedule (important, not urgent), Delegate (urgent, not important), Drop/Later (neither). Urgent/important defined in D-15. Client-side grouping of the same data; no new endpoint | 25 min |
+| N-2 | **Recurring tasks** | `recurrence: null | "daily" | "weekly" | "monthly"`. Completing a recurring task archives it and creates the next one with the due date advanced (requires a due date). Monthly clamps to month end (Jan 31 → Feb 28) | 30 min |
+| N-3 | Optimistic UI with rollback | Instant feel; banner on failure | 15 min |
+| N-4 | Frontend tests (Vitest + Testing Library) | Add flow, overdue badge, snooze dates | 15 min |
+| N-5 | Production frontend image (nginx multi-stage, proxies `/api`) | Removes CORS and the dev server | 15 min |
+| N-6 | SQLite `TaskStore` via `STORE=sqlite` | Data survives restarts | 20 min |
+| N-7 | GitHub Actions CI running pytest | | 10 min |
+| N-8 | OpenAPI spec | | 15 min |
 
----
+Moved into core requirements in v2: undo complete (now FR-4a), filters (FR-2, FR-10c).
+
+## 6. Decisions
+
+Full trade-offs in `docs/DECISIONS.md`.
+
+**v1 (applied with recommendations, awaiting Jordan's card):** D-1 Vite, D-2 refetch stats, D-3 CORS, D-4 Vite dev server in Docker, D-5 404 on missing delete, D-6 JavaScript.
+
+**v2 (open, Jordan to decide; recommendation in bold):**
+
+| ID | Decision | Recommendation |
+|---|---|---|
+| D-14 | Description format: plain text / **Markdown rendered safely** / WYSIWYG rich text | Markdown text, rendered with `react-markdown` (raw HTML disabled, so no XSS path). Rich editing without the XSS and time cost of an HTML editor |
+| D-15 | Eisenhower axes: **derived** / explicit flags | Important = P0 or P1; urgent = overdue or due within 2 days. No extra fields to keep in sync |
+| D-16 | Archive: **derived from `completed` (+ `completed_at`)** / separate `archived` state | Derived: one source of truth, brief's `/complete` route archives with no extra call |
+| D-17 | API evolution: **optional fields + `PATCH` + `/incomplete`; snooze is a PATCH of `due_date`** / dedicated `/snooze` endpoint | Brief's routes and `curl`s unchanged; one generic update route; client computes preset dates in the user's time zone |
+| D-18 | Due date: **date only, "today" from client** / full datetime | Date-only matches "due Friday"; client sends `today` so overdue is right in the user's time zone |
 
 ## 7. Acceptance criteria (traceability)
 
 | Requirement | Check |
 |---|---|
-| FR-2 to FR-6 | pytest happy-path test per route; sample `curl` calls from the brief all succeed against the running compose stack |
-| FR-3 validation | pytest: missing title, empty, whitespace, non-string, too long, non-JSON body |
+| FR-2 to FR-6, FR-4a, FR-5a | pytest happy-path test per route; sample `curl` calls from the brief all succeed against the running compose stack |
+| FR-3 / FR-5a validation | pytest: title rules, priority range and type, bad and impossible dates (2026-02-30), description length, empty PATCH |
+| FR-2 filters and sort | pytest: status, priority, overdue, due_before, sort orders, nulls last, bad values |
+| FR-6 stats | pytest: invariants hold; overdue uses `today`; all priorities present |
 | FR-4, FR-5 404s | pytest: unknown id for complete and delete |
 | FR-8 | pytest: every error response has `error.code` and `error.message`; unknown route and wrong method return JSON |
 | FR-10 to FR-16 | Manual click-through in browser at :3000: add, complete, delete, stats update, API-down banner |
@@ -207,7 +251,9 @@ Full trade-offs in `docs/DECISIONS.md`. Recommendation in **bold**.
 
 - A1. Single process, in-memory; data resets on restart (brief allows it).
 - A2. Integer ids are fine and match the sample `curl` (`/tasks/1`).
-- A3. "Complete" is one-way in the required API; undo is an addition (N-1), not a change.
+- A3. "Complete" means archived. Undo is an added route (`/incomplete`); the brief's `/complete` is unchanged.
+- A6. Priority is 0 to 3 (P0 Immediate to P3 Low); new tasks default to P2 Medium.
+- A7. Snooze presets: Tomorrow = today + 1; Next week = next Monday; both in the user's local time zone.
 - A4. Reviewers run Docker Desktop or Docker Engine with Compose v2; `docker-compose` v1 syntax still works with the file.
 - A5. Ports 3000 and 5000 are free on the host. (macOS AirPlay Receiver uses 5000; README notes how to free it.)
 

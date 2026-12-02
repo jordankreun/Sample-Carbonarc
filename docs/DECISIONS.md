@@ -84,3 +84,45 @@ The store lives in process memory, so several worker processes would each hold d
 ## D-13. Ports configurable via env — Applied
 
 `BACKEND_PORT` / `FRONTEND_PORT` default to 5000 / 3000 as the brief requires, but can be changed if a port is taken (macOS AirPlay uses 5000). CORS origin and the UI's API URL follow those variables automatically.
+
+---
+
+# v2 decisions (Jordan's PRD review, 2026-12-02)
+
+## D-14. Description format — Proposed: Markdown, rendered safely
+
+| Option | Pros | Cons |
+|---|---|---|
+| Plain text (line breaks kept) | Zero risk, zero time | No formatting at all |
+| **Markdown text, rendered with `react-markdown`** | Bold, lists, links; stored as plain text so the API stays simple; `react-markdown` builds React elements and ignores raw HTML by default, so there's no XSS path | One dependency; users type syntax rather than click buttons |
+| WYSIWYG rich text (e.g. TipTap) storing HTML | Familiar editor | Stored HTML is an XSS risk: needs server-side sanitising (e.g. `bleach`/`nh3`) *and* careful rendering; 30+ min in a 2-hour box; heavier bundle |
+
+**Why Markdown:** gets "rich text" for readers with no HTML ever stored or injected. Length capped at 2,000 chars. A WYSIWYG toolbar that emits Markdown is a later upgrade with no API change.
+
+## D-15. Eisenhower quadrant axes — Proposed: derived
+
+- **Derived (recommended):** *important* = priority P0 or P1; *urgent* = overdue or due within 2 days (today, tomorrow). No new fields, so a task can't be "urgent" with a due date next month. The 2-day window is a single constant.
+- **Explicit `urgent`/`important` flags:** user controls placement directly, but duplicates information already in priority and due date, and the two can contradict each other (P3 Low but flagged important).
+
+## D-16. Archive — Proposed: derived from completion
+
+- **Derived (recommended):** archived ⇔ `completed = true`. Adds `completed_at` (for "completed on" and sorting the archive). The brief's `PUT /complete` archives with no extra call; `PUT /incomplete` restores. One source of truth.
+- **Separate `archived` state:** allows "completed but still visible" or "archived without completing", which Jordan didn't ask for; two flags that must be kept consistent.
+- **Note:** `GET /tasks` with no parameters still returns *all* tasks (the brief says "List all tasks"); the UI asks for `?status=active`. Changing the default would quietly break the brief's contract.
+
+## D-17. API evolution and snooze — Proposed: optional fields + PATCH; snooze = PATCH due_date
+
+- `POST /tasks` accepts optional `description`, `priority`, `due_date` with defaults, so the brief's title-only `curl` works unchanged.
+- **`PATCH /tasks/<id>`** for partial updates (one generic route) rather than one route per field. `PUT` would mean "replace the whole task", which forces clients to resend everything.
+- Completion stays on its own routes (`/complete`, `/incomplete`), not on PATCH, so there's one way to complete and `completed_at` is always set correctly.
+- **Snooze as a PATCH of `due_date`**, with the preset dates (tomorrow, next Monday, custom) computed in the browser's local time zone. Alternative: `POST /tasks/<id>/snooze {"preset": "tomorrow"}` reads nicer and keeps preset rules on the server, but the server doesn't know the user's time zone, so "tomorrow" could be wrong in the evening (PT is 8 hours behind UTC). Could revisit with a `tz` parameter.
+
+## D-18. Due date as a calendar date — Proposed: date only, client supplies "today"
+
+- **Date only (`YYYY-MM-DD`):** matches how people think ("due Friday"); no time-zone conversion on storage. Overdue = due before today and not completed.
+- The server doesn't know the user's "today", so list and stats accept `?today=YYYY-MM-DD` from the UI; without it the server uses its UTC date (fine for `curl`).
+- **Alternative: full datetime with time zone:** supports "due 3pm" but needs time pickers, tz storage and conversions. Out of scope for 2 hours.
+
+## D-19. Priority as integers 0–3 — Applied
+
+0 = P0 Immediate … 3 = P3 Low, default P2 Medium. Integers sort naturally and match the "P0" label convention; labels live in one map. Alternative: strings ("high"), which need a custom sort order.
