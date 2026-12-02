@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | v2: Jordan's review changes added; D-14 to D-18 awaiting decision |
+| Status | v2: approved by Jordan (2026-12-02) |
 | Date | 2026-12-02 |
 | Time box | ~2 hours total (started ~11:03 AM PT) |
 | Process | AI-DLC `poc` scope: intent → requirements (this doc) → code generation → build and test |
@@ -219,9 +219,9 @@ Moved into core requirements in v2: undo complete (now FR-4a), filters (FR-2, FR
 
 Full trade-offs in `docs/DECISIONS.md`.
 
-**v1 (applied with recommendations, awaiting Jordan's card):** D-1 Vite, D-2 refetch stats, D-3 CORS, D-4 Vite dev server in Docker, D-5 404 on missing delete, D-6 JavaScript.
+**v1 (decided by Jordan, 2026-12-02):** D-1 Vite, D-2 refetch stats, D-3 CORS, D-4 Vite dev server in Docker, D-5 404 on missing delete, D-6 JavaScript.
 
-**v2 (open, Jordan to decide; recommendation in bold):**
+**v2 (decided by Jordan, 2026-12-02: all recommendations, in bold):**
 
 | ID | Decision | Recommendation |
 |---|---|---|

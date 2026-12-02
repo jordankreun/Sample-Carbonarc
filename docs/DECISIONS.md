@@ -10,7 +10,7 @@ Every choice made while building this, with the options and trade-offs. Status: 
 **Why:** a 2-hour box can't absorb the full lifecycle's approval gates and design documents. `poc` keeps a requirements trail (the PRD) and tests.
 **Gave up:** formal domain model, NFR design and contract documents. The PRD's NFR table and API section cover the essentials.
 
-## P-2. Process: AI-DLC stages followed by hand in the cloud session — Proposed
+## P-2. Process: AI-DLC stages followed by hand in the cloud session — Applied (Jordan did not object)
 
 **What happened:** the AI-DLC engine refused to start because Claude Code's project hooks were not loaded in the cloud session (it started outside the repo folder). Hooks can only load when Claude Code starts inside the project, so this session can't fix it.
 **Choice made to keep moving:** follow the same `poc` stages by hand and keep the artifacts in `docs/` (PRD = requirements stage; DECISIONS = decision trail; code + tests = code generation and build-and-test).
@@ -18,7 +18,7 @@ Every choice made while building this, with the options and trade-offs. Status: 
 
 ---
 
-## D-1. React tooling: Vite vs Create React App — Proposed: Vite
+## D-1. React tooling: Vite vs Create React App — Decided (Jordan, 2026-12-02): Vite
 
 | | Vite | CRA |
 |---|---|---|
@@ -28,13 +28,13 @@ Every choice made while building this, with the options and trade-offs. Status: 
 
 **Why Vite:** current standard, faster, less config. **Cost:** env vars are `VITE_*` and read via `import.meta.env`, a small detail to explain.
 
-## D-2. Stats: refetch vs compute on client — Proposed: refetch
+## D-2. Stats: refetch vs compute on client — Decided (Jordan, 2026-12-02): refetch
 
 - **Refetch `GET /tasks/stats` after each change:** one extra request per action; the server stays the single source of truth; exercises the endpoint the brief asks for.
 - **Compute from the task list:** zero extra requests, but duplicates logic and could disagree with the server (for example, if another tab changed data).
 **Why refetch:** correctness and showing the endpoint is used. At this scale, the extra request is free. Note: refetching list and stats together with `Promise.all` keeps them consistent.
 
-## D-3. How the browser reaches the API — Proposed: CORS
+## D-3. How the browser reaches the API — Decided (Jordan, 2026-12-02): CORS
 
 | Option | Pros | Cons |
 |---|---|---|
@@ -44,16 +44,16 @@ Every choice made while building this, with the options and trade-offs. Status: 
 
 **Why CORS:** least magic and the easiest to explain. Important detail: the browser runs on the host, so the UI must call `localhost:5000` (the host-mapped port), not `http://backend:5000` (only resolvable inside the Docker network).
 
-## D-4. Frontend container: dev server vs nginx — Proposed: Vite dev server (preview)
+## D-4. Frontend container: dev server vs nginx — Decided (Jordan, 2026-12-02): Vite dev server (preview)
 
 - **Dev server:** fastest to set up, hot reload. Not production-grade.
 - **nginx multi-stage build:** small, production-like image; needs the API URL baked in at build time. Listed as nice-to-have N-6.
 
-## D-5. Deleting a missing id: 404 vs 204 — Proposed: 404
+## D-5. Deleting a missing id: 404 vs 204 — Decided (Jordan, 2026-12-02): 404
 
 The brief says "return ... 404 on missing ID". Strictly, DELETE is idempotent in *effect* either way; returning 404 tells the client the id was wrong, which is more useful here.
 
-## D-6. JavaScript vs TypeScript — Proposed: JavaScript
+## D-6. JavaScript vs TypeScript — Decided (Jordan, 2026-12-02): JavaScript
 
 The brief says "JavaScript frontend (React)". TS would add type safety for the API shape, at the cost of setup time; listed under "what I'd improve".
 
@@ -89,7 +89,7 @@ The store lives in process memory, so several worker processes would each hold d
 
 # v2 decisions (Jordan's PRD review, 2026-12-02)
 
-## D-14. Description format — Proposed: Markdown, rendered safely
+## D-14. Description format — Decided (Jordan, 2026-12-02): Markdown, rendered safely
 
 | Option | Pros | Cons |
 |---|---|---|
@@ -99,25 +99,25 @@ The store lives in process memory, so several worker processes would each hold d
 
 **Why Markdown:** gets "rich text" for readers with no HTML ever stored or injected. Length capped at 2,000 chars. A WYSIWYG toolbar that emits Markdown is a later upgrade with no API change.
 
-## D-15. Eisenhower quadrant axes — Proposed: derived
+## D-15. Eisenhower quadrant axes — Decided (Jordan, 2026-12-02): derived
 
 - **Derived (recommended):** *important* = priority P0 or P1; *urgent* = overdue or due within 2 days (today, tomorrow). No new fields, so a task can't be "urgent" with a due date next month. The 2-day window is a single constant.
 - **Explicit `urgent`/`important` flags:** user controls placement directly, but duplicates information already in priority and due date, and the two can contradict each other (P3 Low but flagged important).
 
-## D-16. Archive — Proposed: derived from completion
+## D-16. Archive — Decided (Jordan, 2026-12-02): derived from completion
 
 - **Derived (recommended):** archived ⇔ `completed = true`. Adds `completed_at` (for "completed on" and sorting the archive). The brief's `PUT /complete` archives with no extra call; `PUT /incomplete` restores. One source of truth.
 - **Separate `archived` state:** allows "completed but still visible" or "archived without completing", which Jordan didn't ask for; two flags that must be kept consistent.
 - **Note:** `GET /tasks` with no parameters still returns *all* tasks (the brief says "List all tasks"); the UI asks for `?status=active`. Changing the default would quietly break the brief's contract.
 
-## D-17. API evolution and snooze — Proposed: optional fields + PATCH; snooze = PATCH due_date
+## D-17. API evolution and snooze — Decided (Jordan, 2026-12-02): optional fields + PATCH; snooze = PATCH due_date
 
 - `POST /tasks` accepts optional `description`, `priority`, `due_date` with defaults, so the brief's title-only `curl` works unchanged.
 - **`PATCH /tasks/<id>`** for partial updates (one generic route) rather than one route per field. `PUT` would mean "replace the whole task", which forces clients to resend everything.
 - Completion stays on its own routes (`/complete`, `/incomplete`), not on PATCH, so there's one way to complete and `completed_at` is always set correctly.
 - **Snooze as a PATCH of `due_date`**, with the preset dates (tomorrow, next Monday, custom) computed in the browser's local time zone. Alternative: `POST /tasks/<id>/snooze {"preset": "tomorrow"}` reads nicer and keeps preset rules on the server, but the server doesn't know the user's time zone, so "tomorrow" could be wrong in the evening (PT is 8 hours behind UTC). Could revisit with a `tz` parameter.
 
-## D-18. Due date as a calendar date — Proposed: date only, client supplies "today"
+## D-18. Due date as a calendar date — Decided (Jordan, 2026-12-02): date only, client supplies "today"
 
 - **Date only (`YYYY-MM-DD`):** matches how people think ("due Friday"); no time-zone conversion on storage. Overdue = due before today and not completed.
 - The server doesn't know the user's "today", so list and stats accept `?today=YYYY-MM-DD` from the UI; without it the server uses its UTC date (fine for `curl`).
