@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from flask import Blueprint, current_app, jsonify, request, url_for
 
+from . import validation as v
 from .errors import ApiError
+from .queries import compute_stats, filter_tasks, sort_tasks
 from .store import TaskStore
 
 bp = Blueprint("tasks", __name__)
-
-MAX_TITLE_LENGTH = 200
 
 
 def _store() -> TaskStore:
@@ -18,23 +18,19 @@ def _not_found(task_id: int) -> ApiError:
     return ApiError(404, "not_found", f"Task {task_id} not found")
 
 
-def _validate_title(payload) -> str:
-    if not isinstance(payload, dict):
-        raise ApiError(400, "invalid_json", "Request body must be a JSON object")
-    if "title" not in payload:
-        raise ApiError(400, "validation_error", "'title' is required", field="title")
-    title = payload["title"]
-    if not isinstance(title, str):
-        raise ApiError(400, "validation_error", "'title' must be a string", field="title")
-    title = title.strip()
-    if not title:
-        raise ApiError(400, "validation_error", "'title' must not be empty", field="title")
-    if len(title) > MAX_TITLE_LENGTH:
-        raise ApiError(
-            400, "validation_error",
-            f"'title' must be at most {MAX_TITLE_LENGTH} characters", field="title",
-        )
-    return title
+def _json_body():
+    if not request.is_json:
+        raise ApiError(415, "unsupported_media_type", "Content-Type must be application/json")
+    payload = request.get_json(silent=True)
+    if payload is None:
+        raise ApiError(400, "invalid_json", "Request body is not valid JSON")
+    return payload
+
+
+def _task_json(task, status=200):
+    resp = jsonify(task.to_dict(v.today(request.args)))
+    resp.status_code = status
+    return resp
 
 
 @bp.get("/health")
@@ -44,27 +40,40 @@ def health():
 
 @bp.get("/tasks")
 def list_tasks():
-    return jsonify([t.to_dict() for t in _store().list()])
+    today = v.today(request.args)
+    q = v.list_query(request.args)
+    tasks = sort_tasks(filter_tasks(_store().list(), q, today), q["sort"], q["descending"])
+    return jsonify([t.to_dict(today) for t in tasks])
 
 
 @bp.post("/tasks")
 def create_task():
-    if not request.is_json:
-        raise ApiError(415, "unsupported_media_type", "Content-Type must be application/json")
-    payload = request.get_json(silent=True)
-    if payload is None:
-        raise ApiError(400, "invalid_json", "Request body is not valid JSON")
-    task = _store().create(_validate_title(payload))
-    resp = jsonify(task.to_dict())
-    resp.status_code = 201
+    task = _store().create(**v.create_payload(_json_body()))
+    resp = _task_json(task, 201)
     resp.headers["Location"] = url_for("tasks.list_tasks") + f"/{task.id}"
     return resp
 
 
-# Registered before /tasks/<int:task_id> routes; <int:> also keeps "stats" from matching an id.
+# <int:task_id> means "stats" can never be read as an id.
 @bp.get("/tasks/stats")
 def task_stats():
-    return jsonify(_store().stats())
+    return jsonify(compute_stats(_store().list(), v.today(request.args)))
+
+
+@bp.get("/tasks/<int:task_id>")
+def get_task(task_id: int):
+    task = _store().get(task_id)
+    if task is None:
+        raise _not_found(task_id)
+    return _task_json(task)
+
+
+@bp.patch("/tasks/<int:task_id>")
+def update_task(task_id: int):
+    task = _store().update(task_id, v.update_payload(_json_body()))
+    if task is None:
+        raise _not_found(task_id)
+    return _task_json(task)
 
 
 @bp.put("/tasks/<int:task_id>/complete")
@@ -72,7 +81,15 @@ def complete_task(task_id: int):
     task = _store().set_completed(task_id, True)
     if task is None:
         raise _not_found(task_id)
-    return jsonify(task.to_dict())
+    return _task_json(task)
+
+
+@bp.put("/tasks/<int:task_id>/incomplete")
+def uncomplete_task(task_id: int):
+    task = _store().set_completed(task_id, False)
+    if task is None:
+        raise _not_found(task_id)
+    return _task_json(task)
 
 
 @bp.delete("/tasks/<int:task_id>")

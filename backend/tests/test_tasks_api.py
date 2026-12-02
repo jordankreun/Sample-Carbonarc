@@ -48,7 +48,8 @@ def test_full_lifecycle_and_stats(client, make_task):
 
     assert client.delete(f"/tasks/{b['id']}").status_code == 204
 
-    assert client.get("/tasks/stats").get_json() == {"total": 2, "completed": 1, "pending": 1}
+    stats = client.get("/tasks/stats").get_json()
+    assert {k: stats[k] for k in ("total", "completed", "pending")} == {"total": 2, "completed": 1, "pending": 1}
 
 
 def test_complete_is_idempotent(client, make_task):

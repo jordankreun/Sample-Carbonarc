@@ -1,0 +1,56 @@
+"""Filtering, sorting and stats over a list of tasks. Pure functions, easy to test.
+(A database store would push these into SQL instead.)"""
+from __future__ import annotations
+
+from datetime import date
+
+from .store import PRIORITY_LABELS, Task
+
+
+def filter_tasks(tasks: list[Task], q: dict, today: date) -> list[Task]:
+    out = []
+    for t in tasks:
+        if q["status"] == "active" and t.archived:
+            continue
+        if q["status"] == "archived" and not t.archived:
+            continue
+        if q["priorities"] and t.priority not in q["priorities"]:
+            continue
+        if q["overdue"] is not None and t.is_overdue(today) != q["overdue"]:
+            continue
+        if q["due_before"] and (t.due_date is None or t.due_date > q["due_before"]):
+            continue
+        out.append(t)
+    return out
+
+
+def sort_tasks(tasks: list[Task], field: str, descending: bool) -> list[Task]:
+    if field == "due_date":
+        # No due date always sorts last, whatever the order; ties by priority, then id.
+        dated = sorted((t for t in tasks if t.due_date),
+                       key=lambda t: (t.due_date, t.priority, t.id), reverse=descending)
+        return dated + [t for t in tasks if not t.due_date]
+    keys = {
+        "created_at": lambda t: t.id,  # ids are monotonic, so id order == creation order
+        "priority": lambda t: (t.priority, t.id),
+        "title": lambda t: (t.title.casefold(), t.id),
+    }
+    return sorted(tasks, key=keys[field], reverse=descending)
+
+
+def compute_stats(tasks: list[Task], today: date) -> dict:
+    def bucket(items):
+        completed = sum(t.completed for t in items)
+        return {
+            "total": len(items),
+            "completed": completed,
+            "pending": len(items) - completed,
+            "overdue": sum(t.is_overdue(today) for t in items),
+        }
+
+    stats = bucket(tasks)
+    stats["by_priority"] = {
+        str(p): {"label": label, **bucket([t for t in tasks if t.priority == p])}
+        for p, label in PRIORITY_LABELS.items()
+    }
+    return stats

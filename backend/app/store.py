@@ -7,11 +7,14 @@ from __future__ import annotations
 
 import threading
 from abc import ABC, abstractmethod
-from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, timezone
+
+PRIORITY_LABELS = {0: "Immediate", 1: "High", 2: "Medium", 3: "Low"}
+DEFAULT_PRIORITY = 2
 
 
-def _now_iso() -> str:
+def utc_now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
@@ -20,10 +23,36 @@ class Task:
     id: int
     title: str
     completed: bool = False
-    created_at: str = field(default_factory=_now_iso)
+    description: str = ""
+    priority: int = DEFAULT_PRIORITY
+    due_date: date | None = None
+    created_at: str = field(default_factory=utc_now_iso)
+    completed_at: str | None = None
 
-    def to_dict(self) -> dict:
-        return asdict(self)
+    @property
+    def archived(self) -> bool:
+        # Archive is derived from completion (DECISIONS D-16).
+        return self.completed
+
+    def is_overdue(self, today: date) -> bool:
+        return not self.completed and self.due_date is not None and self.due_date < today
+
+    def to_dict(self, today: date) -> dict:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "completed": self.completed,
+            "description": self.description,
+            "priority": self.priority,
+            "due_date": self.due_date.isoformat() if self.due_date else None,
+            "created_at": self.created_at,
+            "completed_at": self.completed_at,
+            "overdue": self.is_overdue(today),
+        }
+
+
+# Fields a client may change through PATCH. Completion has its own routes.
+EDITABLE_FIELDS = ("title", "description", "priority", "due_date")
 
 
 class TaskStore(ABC):
@@ -31,10 +60,14 @@ class TaskStore(ABC):
     def list(self) -> list[Task]: ...
 
     @abstractmethod
-    def create(self, title: str) -> Task: ...
+    def create(self, title: str, description: str = "", priority: int = DEFAULT_PRIORITY,
+               due_date: date | None = None) -> Task: ...
 
     @abstractmethod
     def get(self, task_id: int) -> Task | None: ...
+
+    @abstractmethod
+    def update(self, task_id: int, changes: dict) -> Task | None: ...
 
     @abstractmethod
     def set_completed(self, task_id: int, completed: bool) -> Task | None: ...
@@ -42,13 +75,11 @@ class TaskStore(ABC):
     @abstractmethod
     def delete(self, task_id: int) -> bool: ...
 
-    @abstractmethod
-    def stats(self) -> dict: ...
-
 
 class InMemoryTaskStore(TaskStore):
     """Dict-backed store. A lock guards the dict and the id counter so
-    concurrent requests can't produce duplicate ids or lost updates."""
+    concurrent requests can't produce duplicate ids or lost updates.
+    Callers always get copies, so they can't mutate stored state unlocked."""
 
     def __init__(self) -> None:
         self._tasks: dict[int, Task] = {}
@@ -57,39 +88,45 @@ class InMemoryTaskStore(TaskStore):
 
     def list(self) -> list[Task]:
         with self._lock:
-            return [self._copy(t) for t in sorted(self._tasks.values(), key=lambda t: t.id)]
+            return [replace(t) for t in sorted(self._tasks.values(), key=lambda t: t.id)]
 
-    def create(self, title: str) -> Task:
+    def create(self, title, description="", priority=DEFAULT_PRIORITY, due_date=None) -> Task:
         with self._lock:
-            task = Task(id=self._next_id, title=title)
+            task = Task(id=self._next_id, title=title, description=description,
+                        priority=priority, due_date=due_date)
             self._tasks[task.id] = task
             self._next_id += 1  # ids are never reused after delete
-            return self._copy(task)
+            return replace(task)
 
     def get(self, task_id: int) -> Task | None:
         with self._lock:
             task = self._tasks.get(task_id)
-            return self._copy(task) if task else None
+            return replace(task) if task else None
+
+    def update(self, task_id: int, changes: dict) -> Task | None:
+        unknown = set(changes) - set(EDITABLE_FIELDS)
+        if unknown:
+            raise ValueError(f"Not editable: {sorted(unknown)}")
+        with self._lock:
+            task = self._tasks.get(task_id)
+            if task is None:
+                return None
+            for key, value in changes.items():
+                setattr(task, key, value)
+            return replace(task)
 
     def set_completed(self, task_id: int, completed: bool) -> Task | None:
         with self._lock:
             task = self._tasks.get(task_id)
             if task is None:
                 return None
+            if completed and not task.completed:
+                task.completed_at = utc_now_iso()  # keep the first completion time
+            elif not completed:
+                task.completed_at = None
             task.completed = completed
-            return self._copy(task)
+            return replace(task)
 
     def delete(self, task_id: int) -> bool:
         with self._lock:
             return self._tasks.pop(task_id, None) is not None
-
-    def stats(self) -> dict:
-        with self._lock:
-            total = len(self._tasks)
-            completed = sum(1 for t in self._tasks.values() if t.completed)
-        return {"total": total, "completed": completed, "pending": total - completed}
-
-    @staticmethod
-    def _copy(task: Task) -> Task:
-        # Callers get copies so they can't mutate stored state without the lock.
-        return Task(**asdict(task))
