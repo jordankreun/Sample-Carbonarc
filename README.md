@@ -2,7 +2,7 @@
 
 A small task manager: a Flask REST API with an in-memory store, a React (Vite) UI, and Docker Compose to run both.
 
-Beyond the brief: an important flag (★), due dates with overdue flags, Markdown descriptions, completed tasks archived (with restore), snooze (tomorrow / next week / pick a date), sorting and filters, stats broken down by priority, an Eisenhower (urgent / important) matrix view, recurring tasks (daily / weekly / monthly), and custom fields (your own key/value pairs per task).
+Beyond the brief: an important flag (★), due dates with overdue flags, Markdown descriptions, completed tasks archived (with restore), snooze (tomorrow / next week / pick a date; a recurring series stays on schedule), sorting, filters and search, stats broken down by importance, a date range (this week, last month, custom…) that scopes the lists and the stats, pagination, an Eisenhower (urgent / important) matrix view, recurring tasks (daily / weekly / monthly), and custom fields (your own key/value pairs per task, sortable and filterable).
 
 ![UI screenshot](docs/screenshot.png)
 
@@ -165,14 +165,14 @@ docker-compose.yml
 ## What would you improve with 1 extra hour?
 
 1. **Server-side pagination** (`?page`/`?limit` with a total) for large lists; paging is in the browser today.
-1. **Production frontend image**: a multi-stage build served by nginx, which also proxies `/api` to the backend, removing CORS and the dev server.
-2. **Optimistic updates with rollback** so the UI feels instant, with the existing banner on failure.
-3. **Browser end-to-end tests in CI** (Playwright against the compose stack); CI today runs pytest, Vitest, and a Docker smoke test of the brief's `curl` calls.
-4. **Push filtering and stats into SQL** for the SQLite store, and add migrations.
-5. **Typed custom field definitions** (name, type, allowed values) with filtering and sorting by a custom field.
-6. **Richer recurrence rules** (requested, deferred): every N weeks, the nth weekday of the month (first Monday, last Friday), first or last day of the month. Plan: a small rule object validated by the API, dates computed with `python-dateutil`'s `rrule`, the current `daily`/`weekly`/`monthly` kept as shorthand, and a picker that offers choices worked out from the due date. See DECISIONS D-25.
-7. **Search operators** for titles and custom fields: contains, does not contain, equals, starts with (D-29). Today's search is "contains" only.
-8. TypeScript for the frontend, to type the API shapes.
+2. **Production frontend image**: a multi-stage build served by nginx, which also proxies `/api` to the backend, removing CORS and the dev server.
+3. **Optimistic updates with rollback** so the UI feels instant, with the existing banner on failure.
+4. **Browser end-to-end tests in CI** (Playwright against the compose stack); CI today runs pytest, Vitest, and a Docker smoke test of the brief's `curl` calls.
+5. **Push filtering and stats into SQL** for the SQLite store, and add migrations.
+6. **Typed custom field definitions** (name, type, allowed values), so fields can be filtered by numeric or date ranges.
+7. **Richer recurrence rules** (requested, deferred): every N weeks, the nth weekday of the month (first Monday, last Friday), first or last day of the month. Plan: a small rule object validated by the API, dates computed with `python-dateutil`'s `rrule`, the current `daily`/`weekly`/`monthly` kept as shorthand, and a picker that offers choices worked out from the due date. See DECISIONS D-25.
+8. **Search operators** for titles and custom fields: contains, does not contain, equals, starts with (D-29). Today's search is "contains" only.
+9. TypeScript for the frontend, to type the API shapes.
 
 ## How this was built
 

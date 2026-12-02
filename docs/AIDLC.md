@@ -47,14 +47,15 @@ How to do it properly next time: start Claude Code inside the repository so the 
 | 11:56 | Architecture map; code-plan deviation noted (Jordan) | 7ecb385 |
 | 11:59 | Date range moved to the page header (Jordan) | c3822d8 |
 | 12:08 | Snooze keeps recurring series on schedule (Jordan) | 5607ca2, D-28 |
-| 12:12 | Search over titles and custom values; search operators deferred (Jordan) | D-29 |
+| 12:12 | Search over titles and custom values; search operators deferred (Jordan) | d521585, D-29 |
+| 12:15 | Code frozen early by Jordan; docs finalised | this commit |
 
 ## Build and test report
 
 | Check | Result |
 |---|---|
 | Backend: `cd backend && pytest` | 242 passed in ~2 s; every API test runs on both the in-memory and SQLite stores |
-| Frontend: `cd frontend && npm test` | 28 passed (Vitest + Testing Library: forms, task item, stats, matrix, custom fields, pagination, date presets) |
+| Frontend: `cd frontend && npm test` | 28 passed (Vitest + Testing Library: forms, task item, stats, matrix, custom fields, pagination, date presets, snooze label, search) |
 | Frontend build: `npm run build` | Passes |
 | Docker: `docker compose up --build` | Both containers healthy; the brief's `curl` calls succeed; UI checked in a browser (Playwright) after each feature |
 | CI (GitHub Actions) | Three jobs: backend pytest, frontend test + build, Docker compose smoke test |
