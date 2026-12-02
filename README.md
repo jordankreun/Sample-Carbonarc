@@ -139,7 +139,7 @@ docker-compose.yml
 - **Matrix view:** important = starred; urgent = overdue or due within 2 days (derived from the due date, not stored).
 - **The browser calls the API directly** at `http://localhost:5000`, with CORS allowing `http://localhost:3000`. The browser runs on the host, so it uses the host-mapped port, not the Docker service name.
 - **The frontend container runs the Vite dev server.** Quick to set up; a production build would be served by nginx (see improvements).
-- No auth, no persistence, no deployment; none were asked for.
+- No auth and no deployment; neither was asked for. Persistence is opt-in only (`STORE=sqlite`).
 
 ## How did you handle API errors?
 
@@ -157,7 +157,7 @@ docker-compose.yml
 
 - **More frontend tests**: the App-level flow with a mocked API (error banner on a failed request, list and stats refresh together), the edit form, and filters/sort wiring. (Component and date tests exist; see `frontend/src/test/`.)
 - **Overdue around midnight in different time zones**, with a fake clock and `TZ` set (e.g. a PT user at 11pm when UTC is already tomorrow).
-- **End-to-end tests** (Playwright) against `docker compose up`: add, complete, delete, and the API-down banner.
+- **End-to-end tests in the repo** (Playwright) against `docker compose up`: add, complete, delete, and the API-down banner. A 33-check browser run was done by hand for the final check (see docs/AIDLC.md), but it isn't committed or run in CI yet.
 - **Contract tests**: an OpenAPI spec, with responses validated against it in pytest so the API and the docs can't drift.
 - **Concurrency tests over HTTP**: many parallel creates and deletes against gunicorn, checking ids are unique and stats add up.
 - **Property-based tests** (Hypothesis) for title validation: any string either creates a task with the trimmed title or gets a 400, never a 500.
