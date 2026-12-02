@@ -5,10 +5,11 @@ import AddTaskForm from '../components/AddTaskForm.jsx';
 import MatrixView from '../components/MatrixView.jsx';
 import StatsPanel from '../components/StatsPanel.jsx';
 import TaskItem from '../components/TaskItem.jsx';
+import { normalizeKey, rowsToCustom } from '../components/CustomFieldsEditor.jsx';
 
 const task = (over = {}) => ({
   id: 1, title: 'Write report', completed: false, description: '', important: false,
-  due_date: null, created_at: '', completed_at: null, overdue: false, recurrence: null, ...over,
+  due_date: null, created_at: '', completed_at: null, overdue: false, recurrence: null, custom: {}, ...over,
 });
 
 describe('AddTaskForm', () => {
@@ -20,7 +21,7 @@ describe('AddTaskForm', () => {
 
     await userEvent.type(screen.getByLabelText('New task'), '  Write report  {Enter}');
     expect(onAdd).toHaveBeenCalledWith({
-      title: 'Write report', important: false, due_date: null, description: '', recurrence: null,
+      title: 'Write report', important: false, due_date: null, description: '', recurrence: null, custom: {},
     });
     expect(screen.getByLabelText('New task')).toHaveValue(''); // cleared on success
   });
@@ -99,5 +100,31 @@ describe('MatrixView', () => {
     expect(within(screen.getByRole('region', { name: 'Do now' })).getByText('Urgent+Important')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Schedule' })).getByText('Important only')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Later' })).getByText('Neither')).toBeInTheDocument();
+  });
+});
+
+describe('custom fields', () => {
+  it('normalises keys to the API rule and drops empty keys', () => {
+    expect(normalizeKey('Client Name!')).toBe('client_name');
+    expect(rowsToCustom([{ key: 'client', value: ' Acme ' }, { key: '', value: 'x' }])).toEqual({ client: 'Acme' });
+  });
+
+  it('adds a field in the form and sends it', async () => {
+    const onAdd = vi.fn().mockResolvedValue(true);
+    render(<AddTaskForm onAdd={onAdd} />);
+    await userEvent.type(screen.getByLabelText('New task'), 'Invoice');
+    await userEvent.click(screen.getByRole('button', { name: '+ Add details' }));
+    await userEvent.click(screen.getByRole('button', { name: '+ Add field' }));
+    await userEvent.type(screen.getByLabelText('Field 1 name'), 'Client');
+    await userEvent.type(screen.getByLabelText('Field 1 value'), 'Acme');
+    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ custom: { client: 'Acme' } }));
+  });
+
+  it('shows fields as chips on the task', () => {
+    render(<ul><TaskItem task={task({ custom: { client: 'Acme', sprint: 4 } })} onComplete={vi.fn()}
+      onRestore={vi.fn()} onDelete={vi.fn()} onSnooze={vi.fn()} onSave={vi.fn()} /></ul>);
+    const chips = screen.getByRole('list', { name: 'Custom fields' });
+    expect(within(chips).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['client Acme', 'sprint 4']);
   });
 });

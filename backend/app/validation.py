@@ -1,6 +1,8 @@
 """Request validation. Each function returns clean values or raises ApiError(400)."""
 from __future__ import annotations
 
+import math
+import re
 from datetime import date, datetime, timezone
 
 from .errors import ApiError
@@ -81,8 +83,41 @@ def check_recurrence_has_due_date(task_fields: dict) -> None:
         raise _invalid("recurrence", "A recurring task needs a 'due_date'")
 
 
+MAX_CUSTOM_FIELDS = 20
+MAX_CUSTOM_STRING = 200
+CUSTOM_KEY = re.compile(r"^[a-z0-9_]{1,40}$")
+
+
+def custom(value) -> dict:
+    """Free-form key/value pairs (D-24). Flat on purpose: keys are snake_case
+    identifiers, values are a string, number or boolean. No nesting, no nulls."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise _invalid("custom", "'custom' must be an object of key/value pairs")
+    if len(value) > MAX_CUSTOM_FIELDS:
+        raise _invalid("custom", f"'custom' can have at most {MAX_CUSTOM_FIELDS} fields")
+    clean = {}
+    for key, val in value.items():
+        if not CUSTOM_KEY.match(key):
+            raise _invalid("custom", f"Custom field name {key[:50]!r} must be 1-40 characters of a-z, 0-9 or _")
+        if isinstance(val, str):
+            val = val.strip()
+            if len(val) > MAX_CUSTOM_STRING:
+                raise _invalid("custom", f"Custom field {key!r} must be at most {MAX_CUSTOM_STRING} characters")
+        elif isinstance(val, bool):
+            pass
+        elif isinstance(val, (int, float)):
+            if isinstance(val, float) and not math.isfinite(val):
+                raise _invalid("custom", f"Custom field {key!r} must be a finite number")
+        else:
+            raise _invalid("custom", f"Custom field {key!r} must be a string, number or true/false")
+        clean[key] = val
+    return clean
+
+
 FIELD_VALIDATORS = {"title": title, "description": description, "important": important,
-                    "due_date": due_date, "recurrence": recurrence}
+                    "due_date": due_date, "recurrence": recurrence, "custom": custom}
 
 
 def create_payload(payload) -> dict:

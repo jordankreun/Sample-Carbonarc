@@ -30,3 +30,18 @@ def test_concurrent_creates_get_unique_ids(tmp_path):
         t.join()
     ids = [t.id for t in store.list()]
     assert len(ids) == 200 == len(set(ids))
+
+
+def test_migrates_database_without_custom_column(tmp_path):
+    import sqlite3
+    path = str(tmp_path / "old.db")
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, "
+                 "completed INTEGER NOT NULL DEFAULT 0, description TEXT NOT NULL DEFAULT '', "
+                 "important INTEGER NOT NULL DEFAULT 0, due_date TEXT, created_at TEXT NOT NULL, "
+                 "completed_at TEXT, recurrence TEXT)")
+    conn.execute("INSERT INTO tasks (title, created_at) VALUES ('old', '2026-12-01T00:00:00Z')")
+    conn.commit()
+    conn.close()
+    [task] = SqliteTaskStore(path).list()
+    assert (task.title, task.custom) == ("old", {})

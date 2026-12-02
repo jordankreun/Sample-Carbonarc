@@ -2,7 +2,7 @@
 
 A small task manager: a Flask REST API with an in-memory store, a React (Vite) UI, and Docker Compose to run both.
 
-Beyond the brief: an important flag (★), due dates with overdue flags, Markdown descriptions, completed tasks archived (with restore), snooze (tomorrow / next week / pick a date), sorting and filters, stats broken down by priority, an Eisenhower (urgent / important) matrix view, and recurring tasks (daily / weekly / monthly).
+Beyond the brief: an important flag (★), due dates with overdue flags, Markdown descriptions, completed tasks archived (with restore), snooze (tomorrow / next week / pick a date), sorting and filters, stats broken down by priority, an Eisenhower (urgent / important) matrix view, recurring tasks (daily / weekly / monthly), and custom fields (your own key/value pairs per task).
 
 ![UI screenshot](docs/screenshot.png)
 
@@ -40,8 +40,8 @@ npm run dev                    # http://localhost:3000
 ### Tests
 
 ```bash
-cd backend && pytest           # 139 tests (every API test runs on both stores), ~1 s
-cd frontend && npm test        # 12 Vitest + Testing Library tests
+cd backend && pytest           # 176 tests (every API test runs on both stores), ~1.5 s
+cd frontend && npm test        # 16 Vitest + Testing Library tests
 ```
 
 ## API
@@ -53,7 +53,7 @@ All the brief's routes and sample `curl` calls work unchanged; everything added 
 | GET | `/tasks` | 200, array of tasks | 400 bad query param |
 | POST | `/tasks` | 201, the task, `Location` header | 400 `invalid_json` / `validation_error`, 413, 415 |
 | GET | `/tasks/<id>` | 200, the task | 404 |
-| PATCH | `/tasks/<id>` | 200, the task (any of `title`, `description`, `important`, `due_date`, `recurrence`; `null` clears the due date) | 400, 404 |
+| PATCH | `/tasks/<id>` | 200, the task (any of `title`, `description`, `important`, `due_date`, `recurrence`, `custom`; `null` clears the due date) | 400, 404 |
 | PUT | `/tasks/<id>/complete` | 200, completes and archives (idempotent); for a recurring task also returns `next_task` | 404 |
 | PUT | `/tasks/<id>/incomplete` | 200, restores from the archive | 404 |
 | DELETE | `/tasks/<id>` | 204 | 404 |
@@ -67,7 +67,8 @@ Task:
 ```json
 {"id": 1, "title": "Write report", "completed": false, "description": "Draft **Q4**",
  "important": true, "due_date": "2026-12-05", "created_at": "2026-12-02T19:12:01Z",
- "completed_at": null, "overdue": false}
+ "completed_at": null, "overdue": false, "recurrence": null,
+ "custom": {"client": "Acme", "estimate_hours": 6, "billable": true}}
 ```
 
 Stats:
@@ -111,7 +112,7 @@ frontend/
   src/api.js        fetch wrapper; sends the local "today"; turns API errors into messages
   src/dates.js      local-date helpers, snooze presets, "due"/"overdue" labels
   src/App.jsx       state, refresh-after-mutation, archive toggle, list/matrix switch
-  src/components/   AddTaskForm, TaskItem (snooze, edit), TaskList, MatrixView,
+  src/components/   AddTaskForm, TaskItem (snooze, edit), TaskList, MatrixView, CustomFieldsEditor,
                     StatsPanel, Toolbar, Markdown, ErrorBanner
 docker-compose.yml
 ```
@@ -128,6 +129,7 @@ docker-compose.yml
 - **Snooze** sets a new due date: Tomorrow, Next week (next Monday), or a picked date, computed in the browser's time zone.
 - **Descriptions are Markdown**, up to 2,000 characters, rendered with raw HTML ignored, so a description can't inject script.
 - **Recurring tasks** (`daily`, `weekly`, `monthly`) need a due date. Completing one archives it and creates the next with the due date moved past today; monthly clamps to month end.
+- **Custom fields:** up to 20 per task; names are lowercase `a-z`, `0-9`, `_` (up to 40 characters); values are text (up to 200), numbers or true/false. `PATCH` with `custom` replaces the whole set; `{}` clears it.
 - **Matrix view:** important = starred; urgent = overdue or due within 2 days (derived from the due date, not stored).
 - **The browser calls the API directly** at `http://localhost:5000`, with CORS allowing `http://localhost:3000`. The browser runs on the host, so it uses the host-mapped port, not the Docker service name.
 - **The frontend container runs the Vite dev server.** Quick to set up; a production build would be served by nginx (see improvements).
@@ -161,7 +163,8 @@ docker-compose.yml
 2. **Optimistic updates with rollback** so the UI feels instant, with the existing banner on failure.
 3. **Browser end-to-end tests in CI** (Playwright against the compose stack); CI today runs pytest, Vitest, and a Docker smoke test of the brief's `curl` calls.
 4. **Push filtering and stats into SQL** for the SQLite store, and add migrations.
-5. TypeScript for the frontend, to type the API shapes.
+5. **Typed custom field definitions** (name, type, allowed values) with filtering and sorting by a custom field.
+6. TypeScript for the frontend, to type the API shapes.
 
 ## How this was built
 

@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { todayISO } from '../dates.js';
 import { RECURRENCES } from '../importance.js';
+import CustomFieldsEditor, { rowsToCustom } from './CustomFieldsEditor.jsx';
 
 const MAX_TITLE_LENGTH = 200; // mirrors the API's limits
 const MAX_DESCRIPTION_LENGTH = 2000;
 
-const EMPTY = { title: '', important: false, due_date: '', description: '', recurrence: '' };
+const EMPTY = { title: '', important: false, due_date: '', description: '', recurrence: '', customRows: [] };
 
 export default function AddTaskForm({ onAdd }) {
   const [form, setForm] = useState(EMPTY);
@@ -29,6 +30,7 @@ export default function AddTaskForm({ onAdd }) {
       due_date: form.due_date || null,
       description: form.description,
       recurrence: form.recurrence || null,
+      custom: rowsToCustom(form.customRows),
     });
     setSubmitting(false);
     if (ok) setForm(EMPTY); // keep the input if the server rejected it
@@ -81,6 +83,11 @@ export default function AddTaskForm({ onAdd }) {
             maxLength={MAX_DESCRIPTION_LENGTH}
             value={form.description}
             onChange={set('description')}
+          />
+          <CustomFieldsEditor
+            idPrefix="new"
+            rows={form.customRows}
+            onChange={(customRows) => setForm((f) => ({ ...f, customRows }))}
           />
         </>
       )}

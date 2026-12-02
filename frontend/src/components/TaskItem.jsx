@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { dueLabel, snoozePresets } from '../dates.js';
 import { RECURRENCES } from '../importance.js';
+import CustomFieldsEditor, { CustomFieldChips, customToRows, rowsToCustom } from './CustomFieldsEditor.jsx';
 import Markdown from './Markdown.jsx';
 
 function SnoozeMenu({ task, onSnooze, disabled }) {
@@ -41,6 +42,7 @@ function EditForm({ task, onSave, onCancel }) {
     due_date: task.due_date || '',
     description: task.description,
     recurrence: task.recurrence || '',
+    customRows: customToRows(task.custom),
   });
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const submit = async (e) => {
@@ -51,6 +53,7 @@ function EditForm({ task, onSave, onCancel }) {
       due_date: form.due_date || null,
       description: form.description,
       recurrence: form.recurrence || null,
+      custom: rowsToCustom(form.customRows),
     });
     if (ok) onCancel();
   };
@@ -69,6 +72,11 @@ function EditForm({ task, onSave, onCancel }) {
         </select>
       </div>
       <textarea aria-label="Description" rows={3} maxLength={2000} value={form.description} onChange={set('description')} />
+      <CustomFieldsEditor
+        idPrefix={`edit-${task.id}`}
+        rows={form.customRows}
+        onChange={(customRows) => setForm((f) => ({ ...f, customRows }))}
+      />
       <div className="actions">
         <button type="submit" disabled={!form.title.trim()}>Save</button>
         <button type="button" className="secondary" onClick={onCancel}>Cancel</button>
@@ -130,6 +138,7 @@ export default function TaskItem({ task, busy, onComplete, onRestore, onDelete, 
               <span className="due">Completed {new Date(task.completed_at).toLocaleDateString()}</span>
             )}
           </div>
+          <CustomFieldChips custom={task.custom} />
           {task.description && <Markdown>{task.description}</Markdown>}
         </div>
       </div>

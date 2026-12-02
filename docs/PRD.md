@@ -45,6 +45,8 @@ Build a small, working, end-to-end task manager that shows how I structure a bac
 
 Requirement priority: **P0** = required by the brief, **P1** = Jordan's added requirements (v2/v3), **P2** = nice-to-have (see §5). (These tags rank requirements; they are not the task field.)
 
+> **v4 (2026-12-02, Jordan):** custom fields: optional `custom` object of up to 20 flat key/value pairs (keys `a-z0-9_`, values string ≤ 200 / number / boolean). Editor in add/edit forms; shown as chips. `PATCH` replaces the whole object (D-24).
+>
 > **v3 (2026-12-02, Jordan):** priority P0–P3 replaced by an `important` yes/no flag (D-23). Urgency still comes only from the due date. Lines below are updated accordingly.
 >
 > **v2 (2026-12-02, Jordan's review):** added due date, priority, description, archive-on-complete, snooze, sorting, and richer stats. Every endpoint and sample `curl` in the brief still works unchanged: new fields are optional with defaults.
@@ -175,7 +177,7 @@ Requirement priority: **P0** = required by the brief, **P1** = Jordan's added re
 
 ### 3.6 Out of scope (by decision)
 
-- Kanban boards, projects, tags, multiple lists. This stays a single list app.
+- Kanban boards, projects, multiple lists. This stays a single list app. (Tags were here too; free-form custom fields were added in v4 once the core was done, see D-24.)
 - Due times (hour/minute) and reminders/notifications.
 - Rich-text WYSIWYG editing (see D-14).
 

@@ -165,3 +165,24 @@ Jordan asked to simplify priority to "urgent / not urgent". The catch: the matri
 
 **Changes:** `priority` (int) → `important` (bool, strict JSON `true`/`false`, default `false`); `?important=true|false` filter; `sort=important` (important first); stats `by_importance: {important, not_important}`; UI star toggle (click ☆/★ on a task), checkbox in add/edit, "★ Important" filter chip. ~20 minutes including tests.
 **Trade-off accepted:** less granularity (no "high vs immediate"). The due date carries the time pressure instead.
+
+## D-24. Custom fields — Decided (Jordan: "Let's build the custom fields", 2026-12-02)
+
+**Scope change, on purpose.** PRD §3.6 put tags and multiple lists out of scope to protect the 2-hour box. Jordan asked for custom fields after the core and nice-to-haves were done and tested, with ~50 minutes left before the 12:30 freeze, so it fits without risking the required features. It's additive: the brief's routes and curl calls are untouched.
+
+**Shape:** optional `custom` object on each task, default `{}`.
+- Flat key/value pairs, at most 20 per task.
+- Keys `^[a-z0-9_]{1,40}$` (predictable, safe to show and to query later; the UI turns "Client Name" into `client_name` as you type).
+- Values are a string (trimmed, ≤ 200 chars), number (finite) or boolean. No nulls, no nesting, so a field can always render as one chip and a future SQL filter stays simple.
+- The UI sends values as text; other API clients can send numbers and booleans. Copied onto the next occurrence of a recurring task.
+
+**PATCH semantics: replace the whole `custom` object (chosen).**
+| Option | Pros | Cons |
+|---|---|---|
+| **Replace** (`{"custom": {...}}` sets exactly these fields) | One rule, matches how the editor works (it always has the full set), easy to test; `{}` clears all | To change one field a client must send them all (possible lost update if two clients edit at once) |
+| Merge per RFC 7396 JSON Merge Patch (`{"custom": {"sprint": null}}` deletes one key) | Change one key without resending the rest | `null` now means "delete", which conflicts with our "no null values" rule; more cases to test; overkill for one editor |
+If concurrent editing mattered, I'd add merge semantics plus an `ETag`/`If-Match` check.
+
+**Storage:** in memory, a dict (store hands out deep copies so callers can't mutate stored state). In SQLite, a JSON `TEXT` column, with a one-line migration (`ALTER TABLE ... ADD COLUMN`) for databases created before this.
+
+**Not done (the "next step" answer):** typed field *definitions* (a schema per field: name, type, allowed values, required), filtering and sorting by a custom field, and showing them in stats. Free-form fields come first because they need no schema UI; definitions would come once we know which fields people actually use.
