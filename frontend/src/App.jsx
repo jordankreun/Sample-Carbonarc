@@ -1,24 +1,52 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
+import { addDays, toISODate } from './dates.js';
 import AddTaskForm from './components/AddTaskForm.jsx';
 import ErrorBanner from './components/ErrorBanner.jsx';
+import MatrixView from './components/MatrixView.jsx';
 import StatsPanel from './components/StatsPanel.jsx';
 import TaskList from './components/TaskList.jsx';
+import Toolbar from './components/Toolbar.jsx';
+
+const EMPTY_STATS = { total: 0, completed: 0, pending: 0, overdue: 0, by_priority: null };
+
+// Turn the toolbar state into API query parameters (filtering and sorting
+// happen on the server, so the UI and curl see the same results).
+function activeQuery(view) {
+  const params = {
+    status: 'active',
+    sort: view.sort,
+    order: view.sort === 'created_at' ? 'desc' : 'asc',
+    priority: view.priority,
+  };
+  if (view.filter === 'overdue') params.overdue = 'true';
+  if (view.filter === 'week') params.due_before = toISODate(addDays(new Date(), 6));
+  return params;
+}
 
 export default function App() {
+  const [view, setView] = useState({ filter: 'all', priority: '', sort: 'due_date', mode: 'list' });
+  const [showArchived, setShowArchived] = useState(false);
   const [tasks, setTasks] = useState([]);
-  const [stats, setStats] = useState({ total: 0, completed: 0, pending: 0 });
+  const [archived, setArchived] = useState([]);
+  const [stats, setStats] = useState(EMPTY_STATS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [busyIds, setBusyIds] = useState(new Set());
 
-  // The server is the source of truth: after every change, refetch the list
-  // and the stats together so the two can never disagree (DECISIONS D-2).
+  // The server is the source of truth: after every change, refetch the lists
+  // and the stats together so they can never disagree (D-2).
   const refresh = useCallback(async () => {
-    const [nextTasks, nextStats] = await Promise.all([api.listTasks(), api.getStats()]);
-    setTasks(nextTasks);
+    const [active, done, nextStats] = await Promise.all([
+      api.listTasks(activeQuery(view)),
+      api.listTasks({ status: 'archived' }),
+      api.getStats(),
+    ]);
+    done.sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || ''));
+    setTasks(active);
+    setArchived(done);
     setStats(nextStats);
-  }, []);
+  }, [view]);
 
   useEffect(() => {
     refresh()
@@ -48,22 +76,43 @@ export default function App() {
     }
   };
 
+  const handlers = {
+    busyIds,
+    onComplete: (id) => mutate(() => api.completeTask(id), id),
+    onRestore: (id) => mutate(() => api.restoreTask(id), id),
+    onDelete: (id) => mutate(() => api.deleteTask(id), id),
+    onSnooze: (id, date) => mutate(() => api.updateTask(id, { due_date: date }), id),
+    onSave: (id, changes) => mutate(() => api.updateTask(id, changes), id),
+  };
+
+  const filtered = view.filter !== 'all' || view.priority !== '';
+
   return (
-    <main className="app">
+    <main className={view.mode === 'matrix' ? 'app wide' : 'app'}>
       <h1>Tasks</h1>
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
       <StatsPanel stats={stats} />
-      <AddTaskForm onAdd={(title) => mutate(() => api.createTask(title))} />
+      <AddTaskForm onAdd={(fields) => mutate(() => api.createTask(fields))} />
+      <Toolbar view={view} onChange={setView} />
       {loading ? (
         <p className="muted" role="status">Loading tasks…</p>
+      ) : view.mode === 'matrix' ? (
+        <MatrixView tasks={tasks} {...handlers} />
       ) : (
         <TaskList
           tasks={tasks}
-          busyIds={busyIds}
-          onComplete={(id) => mutate(() => api.completeTask(id), id)}
-          onDelete={(id) => mutate(() => api.deleteTask(id), id)}
+          empty={filtered ? 'No tasks match these filters.' : 'No open tasks. Add one above.'}
+          {...handlers}
         />
       )}
+
+      <section className="archive">
+        <label className="toggle">
+          <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+          Show completed ({archived.length})
+        </label>
+        {showArchived && <TaskList tasks={archived} empty="Nothing completed yet." {...handlers} />}
+      </section>
     </main>
   );
 }

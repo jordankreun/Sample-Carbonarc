@@ -1,5 +1,7 @@
 // Thin API client. Every call either resolves with JSON (or null for 204)
 // or throws an Error whose message is the server's error.message.
+import { todayISO } from './dates.js';
+
 const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/$/, '');
 
 async function request(path, options = {}) {
@@ -20,10 +22,24 @@ async function request(path, options = {}) {
   return body;
 }
 
+// Every read sends the user's local date so "overdue" matches their calendar.
+const withToday = (params = {}) => {
+  const qs = new URLSearchParams({ today: todayISO() });
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) value.forEach((v) => qs.append(key, v));
+    else if (value !== undefined && value !== null && value !== '') qs.set(key, value);
+  }
+  return `?${qs}`;
+};
+
+const send = (method, body) => ({ method, body: body ? JSON.stringify(body) : undefined });
+
 export const api = {
-  listTasks: () => request('/tasks'),
-  getStats: () => request('/tasks/stats'),
-  createTask: (title) => request('/tasks', { method: 'POST', body: JSON.stringify({ title }) }),
-  completeTask: (id) => request(`/tasks/${id}/complete`, { method: 'PUT' }),
-  deleteTask: (id) => request(`/tasks/${id}`, { method: 'DELETE' }),
+  listTasks: (params) => request(`/tasks${withToday(params)}`),
+  getStats: () => request(`/tasks/stats${withToday()}`),
+  createTask: (fields) => request(`/tasks${withToday()}`, send('POST', fields)),
+  updateTask: (id, changes) => request(`/tasks/${id}${withToday()}`, send('PATCH', changes)),
+  completeTask: (id) => request(`/tasks/${id}/complete`, send('PUT')),
+  restoreTask: (id) => request(`/tasks/${id}/incomplete`, send('PUT')),
+  deleteTask: (id) => request(`/tasks/${id}`, send('DELETE')),
 };

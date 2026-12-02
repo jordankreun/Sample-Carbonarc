@@ -1,36 +1,73 @@
 import { useState } from 'react';
+import { DEFAULT_PRIORITY, PRIORITIES } from '../priority.js';
 
-const MAX_TITLE_LENGTH = 200; // mirrors the API's limit
+const MAX_TITLE_LENGTH = 200; // mirrors the API's limits
+const MAX_DESCRIPTION_LENGTH = 2000;
+
+const EMPTY = { title: '', priority: DEFAULT_PRIORITY, due_date: '', description: '' };
 
 export default function AddTaskForm({ onAdd }) {
-  const [title, setTitle] = useState('');
+  const [form, setForm] = useState(EMPTY);
+  const [showDetails, setShowDetails] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const trimmed = title.trim();
+  const trimmed = form.title.trim();
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!trimmed || submitting) return;
     setSubmitting(true);
-    const ok = await onAdd(trimmed);
+    const ok = await onAdd({
+      title: trimmed,
+      priority: Number(form.priority),
+      due_date: form.due_date || null,
+      description: form.description,
+    });
     setSubmitting(false);
-    if (ok) setTitle(''); // keep the text if the server rejected it
+    if (ok) setForm(EMPTY); // keep the input if the server rejected it
   };
 
   return (
     <form className="add-form" onSubmit={handleSubmit}>
-      <label htmlFor="new-task" className="visually-hidden">New task</label>
-      <input
-        id="new-task"
-        type="text"
-        placeholder="What needs doing?"
-        value={title}
-        maxLength={MAX_TITLE_LENGTH}
-        onChange={(e) => setTitle(e.target.value)}
-        autoFocus
-      />
-      <button type="submit" disabled={!trimmed || submitting}>
-        {submitting ? 'Adding…' : 'Add'}
+      <div className="add-row">
+        <label htmlFor="new-task" className="visually-hidden">New task</label>
+        <input
+          id="new-task"
+          type="text"
+          placeholder="What needs doing?"
+          value={form.title}
+          maxLength={MAX_TITLE_LENGTH}
+          onChange={set('title')}
+          autoFocus
+        />
+        <label htmlFor="new-priority" className="visually-hidden">Priority</label>
+        <select id="new-priority" value={form.priority} onChange={set('priority')}>
+          {PRIORITIES.map((p) => (
+            <option key={p.value} value={p.value}>{p.short} {p.label}</option>
+          ))}
+        </select>
+        <label htmlFor="new-due" className="visually-hidden">Due date</label>
+        <input id="new-due" type="date" value={form.due_date} onChange={set('due_date')} />
+        <button type="submit" disabled={!trimmed || submitting}>
+          {submitting ? 'Adding…' : 'Add'}
+        </button>
+      </div>
+      <button type="button" className="link" onClick={() => setShowDetails((s) => !s)} aria-expanded={showDetails}>
+        {showDetails ? 'Hide details' : '+ Add details'}
       </button>
+      {showDetails && (
+        <>
+          <label htmlFor="new-description" className="visually-hidden">Description</label>
+          <textarea
+            id="new-description"
+            placeholder="Description (Markdown supported: **bold**, - lists, [links](https://…))"
+            rows={3}
+            maxLength={MAX_DESCRIPTION_LENGTH}
+            value={form.description}
+            onChange={set('description')}
+          />
+        </>
+      )}
     </form>
   );
 }

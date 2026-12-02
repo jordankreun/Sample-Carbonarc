@@ -2,6 +2,8 @@
 
 A small task manager: a Flask REST API with an in-memory store, a React (Vite) UI, and Docker Compose to run both.
 
+Beyond the brief: priorities (P0 Immediate to P3 Low), due dates with overdue flags, Markdown descriptions, completed tasks archived (with restore), snooze (tomorrow / next week / pick a date), sorting and filters, stats broken down by priority, and an Eisenhower (urgent / important) matrix view.
+
 ![UI screenshot](docs/screenshot.png)
 
 - Requirements: [`docs/PRD.md`](docs/PRD.md) (functional, non-functional, nice-to-have)
@@ -36,31 +38,54 @@ npm run dev                    # http://localhost:3000
 ### Tests
 
 ```bash
-cd backend && pytest           # 27 tests, < 1 s, no Docker or network needed
+cd backend && pytest           # 61 tests, < 1 s, no Docker or network needed
 ```
 
 ## API
 
+All the brief's routes and sample `curl` calls work unchanged; everything added is optional.
+
 | Method | Path | Success | Errors |
 |---|---|---|---|
-| GET | `/tasks` | 200, array of tasks (by id) | |
+| GET | `/tasks` | 200, array of tasks | 400 bad query param |
 | POST | `/tasks` | 201, the task, `Location` header | 400 `invalid_json` / `validation_error`, 413, 415 |
-| PUT | `/tasks/<id>/complete` | 200, the task (idempotent) | 404 `not_found` |
-| DELETE | `/tasks/<id>` | 204 | 404 `not_found` |
-| GET | `/tasks/stats` | 200, `{"total", "completed", "pending"}` | |
+| GET | `/tasks/<id>` | 200, the task | 404 |
+| PATCH | `/tasks/<id>` | 200, the task (any of `title`, `description`, `priority`, `due_date`; `null` clears the due date) | 400, 404 |
+| PUT | `/tasks/<id>/complete` | 200, completes and archives (idempotent) | 404 |
+| PUT | `/tasks/<id>/incomplete` | 200, restores from the archive | 404 |
+| DELETE | `/tasks/<id>` | 204 | 404 |
+| GET | `/tasks/stats` | 200, totals plus `overdue` and `by_priority` | |
 | GET | `/health` | 200, `{"status": "ok"}` | |
 
-Task: `{"id": 1, "title": "Write report", "completed": false, "created_at": "2026-12-02T19:12:01Z"}`
+`GET /tasks` query parameters (all optional): `status=all|active|archived` (default `all`, as the brief says "list all"), `priority=0..3` (repeatable), `overdue=true|false`, `due_before=YYYY-MM-DD`, `sort=created_at|due_date|priority|title`, `order=asc|desc`. Every read accepts `today=YYYY-MM-DD` so "overdue" uses the caller's calendar day (the server falls back to its UTC date).
+
+Task:
+
+```json
+{"id": 1, "title": "Write report", "completed": false, "description": "Draft **Q4**",
+ "priority": 1, "due_date": "2026-12-05", "created_at": "2026-12-02T19:12:01Z",
+ "completed_at": null, "overdue": false}
+```
+
+Stats:
+
+```json
+{"total": 5, "completed": 1, "pending": 4, "overdue": 1,
+ "by_priority": {"0": {"label": "Immediate", "total": 2, "completed": 0, "pending": 2, "overdue": 1}, "...": {}}}
+```
 
 Error (every failure, including unknown routes and wrong methods):
 
 ```json
-{ "error": { "code": "validation_error", "message": "'title' is required", "field": "title" } }
+{ "error": { "code": "validation_error", "message": "'priority' must be an integer from 0 (Immediate) to 3 (Low)", "field": "priority" } }
 ```
 
 ```bash
 curl -X POST http://localhost:5000/tasks -H "Content-Type: application/json" -d '{"title": "Write report"}'
+curl -X POST http://localhost:5000/tasks -H "Content-Type: application/json" -d '{"title": "Ship it", "priority": 0, "due_date": "2026-12-05"}'
 curl http://localhost:5000/tasks
+curl "http://localhost:5000/tasks?status=active&sort=due_date"
+curl -X PATCH http://localhost:5000/tasks/1 -H "Content-Type: application/json" -d '{"due_date": "2026-12-09"}'   # snooze
 curl -X PUT http://localhost:5000/tasks/1/complete
 curl -X DELETE http://localhost:5000/tasks/1
 curl http://localhost:5000/tasks/stats
@@ -72,13 +97,17 @@ curl http://localhost:5000/tasks/stats
 backend/
   app/__init__.py   create_app() factory: config, CORS, error handlers, routes
   app/routes.py     the HTTP layer: parse, validate, call the store, shape responses
-  app/store.py      TaskStore interface + InMemoryTaskStore (dict + lock)
+  app/validation.py request body and query-parameter validation
+  app/queries.py    filtering, sorting and stats (pure functions)
+  app/store.py      Task model, TaskStore interface + InMemoryTaskStore (dict + lock)
   app/errors.py     ApiError and the single JSON error shape
   tests/            pytest API and store tests
 frontend/
-  src/api.js        fetch wrapper; turns API errors into readable messages
-  src/App.jsx       state, refresh-after-mutation, error banner
-  src/components/   AddTaskForm, TaskList, StatsPanel, ErrorBanner
+  src/api.js        fetch wrapper; sends the local "today"; turns API errors into messages
+  src/dates.js      local-date helpers, snooze presets, "due"/"overdue" labels
+  src/App.jsx       state, refresh-after-mutation, archive toggle, list/matrix switch
+  src/components/   AddTaskForm, TaskItem (snooze, edit), TaskList, MatrixView,
+                    StatsPanel, Toolbar, Markdown, ErrorBanner
 docker-compose.yml
 ```
 
@@ -88,7 +117,12 @@ docker-compose.yml
 - **Integer ids**, auto-incremented and never reused after a delete, matching `/tasks/1` in the brief.
 - **`created_at`** is added to each task (the three required fields are unchanged), for stable ordering.
 - **Titles** are trimmed and must be 1 to 200 characters. Unknown request fields are ignored; `id` and `completed` sent on create are ignored because the server owns them.
-- **Complete is one-way**, as specified. Completing twice returns 200 (idempotent). Deleting a missing id returns 404, as the brief asks.
+- **Completing a task archives it.** It leaves the main list and appears under "Show completed", where it can be restored (`/incomplete`). Completing twice returns 200 and keeps the first `completed_at`. Deleting a missing id returns 404, as the brief asks.
+- **Priority** is 0 to 3 (P0 Immediate, P1 High, P2 Medium, P3 Low); new tasks default to P2.
+- **Due dates are calendar dates** (no time of day). Overdue means due before today and not completed. The UI sends the user's local date so this is right in their time zone.
+- **Snooze** sets a new due date: Tomorrow, Next week (next Monday), or a picked date, computed in the browser's time zone.
+- **Descriptions are Markdown**, up to 2,000 characters, rendered with raw HTML ignored, so a description can't inject script.
+- **Matrix view:** important = P0 or P1; urgent = overdue or due within 2 days. Both are derived, not stored.
 - **The browser calls the API directly** at `http://localhost:5000`, with CORS allowing `http://localhost:3000`. The browser runs on the host, so it uses the host-mapped port, not the Docker service name.
 - **The frontend container runs the Vite dev server.** Quick to set up; a production build would be served by nginx (see improvements).
 - No auth, no persistence, no deployment; none were asked for.
@@ -101,11 +135,14 @@ docker-compose.yml
 - Anything unexpected is logged with its stack trace on the server and returned as a generic `500 internal_error`, so no internals leak.
 - Status codes follow REST conventions: 201 create, 204 delete, 400 bad input, 404 unknown id, 405, 413, 415.
 
+**Validation errors name the field** (`"field": "priority"`) and query parameters are validated too (`?sort=colour` is a 400, not silently ignored).
+
 **Frontend.** `api.js` turns every non-2xx response into an `Error` carrying the server's `message`, and a network failure into "Can't reach the API at …". The UI shows it in a dismissible banner and stays usable. If adding a task fails, the typed text is kept so the user can fix it. Buttons are disabled while their request is in flight to prevent double submits.
 
 ## What tests would you write with more time?
 
-- **Frontend component tests** (Vitest + Testing Library): add flow, blank input disabled, error banner on a failed request, stats match the list.
+- **Frontend component tests** (Vitest + Testing Library): add flow, blank input disabled, error banner on a failed request, stats match the list, matrix quadrant placement.
+- **Date edge cases with a fake clock**: snooze presets across month and year ends, "next week" on a Sunday vs a Monday, overdue around midnight in different time zones.
 - **End-to-end tests** (Playwright) against `docker compose up`: add, complete, delete, and the API-down banner.
 - **Contract tests**: an OpenAPI spec, with responses validated against it in pytest so the API and the docs can't drift.
 - **Concurrency tests over HTTP**: many parallel creates and deletes against gunicorn, checking ids are unique and stats add up.
@@ -114,7 +151,7 @@ docker-compose.yml
 
 ## What would you improve with 1 extra hour?
 
-1. **Undo complete** (`PUT /tasks/<id>/incomplete`) and **All / Active / Completed filters**, the most visible gaps for a real user.
+1. **Recurring tasks**: completing a daily/weekly/monthly task would archive it and create the next one with the due date moved on.
 2. **Production frontend image**: a multi-stage build served by nginx, which also proxies `/api` to the backend, removing CORS and the dev server.
 3. **Optimistic updates with rollback** so the UI feels instant, with the existing banner on failure.
 4. **A SQLite `TaskStore`** behind an env var, so data survives restarts (the interface is already in place).
