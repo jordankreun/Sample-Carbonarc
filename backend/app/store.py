@@ -47,7 +47,7 @@ class Task:
     description: str = ""
     important: bool = False
     due_date: date | None = None
-    created_at: str = field(default_factory=utc_now_iso)
+    created_at: str = field(default_factory=lambda: utc_now_iso())  # looked up at call time
     completed_at: str | None = None
     recurrence: str | None = None
     custom: dict = field(default_factory=dict)

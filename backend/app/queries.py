@@ -2,7 +2,7 @@
 (A database store would push these into SQL instead.)"""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timedelta
 
 from .store import Task
 
@@ -20,8 +20,29 @@ def filter_tasks(tasks: list[Task], q: dict, today: date) -> list[Task]:
             continue
         if q["due_before"] and (t.due_date is None or t.due_date > q["due_before"]):
             continue
+        if q["date_from"] or q["date_to"]:
+            on = task_date(t, q["date_field"], q["utc_offset"])
+            if on is None:
+                continue
+            if q["date_from"] and on < q["date_from"]:
+                continue
+            if q["date_to"] and on > q["date_to"]:
+                continue
         out.append(t)
     return out
+
+
+def task_date(task: Task, field: str, utc_offset_minutes: int) -> date | None:
+    """The calendar day a date-range search compares (D-26). due_date is already a
+    date; created_at/completed_at are UTC timestamps, turned into the caller's
+    local day (2026-12-03T01:00:00Z is Dec 2 in Pacific time)."""
+    if field == "due_date":
+        return task.due_date
+    stamp = getattr(task, field)
+    if not stamp:
+        return None
+    at = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")
+    return (at + timedelta(minutes=utc_offset_minutes)).date()
 
 
 def sort_tasks(tasks: list[Task], field: str, descending: bool) -> list[Task]:

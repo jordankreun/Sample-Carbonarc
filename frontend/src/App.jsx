@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api.js';
-import { addDays, toISODate } from './dates.js';
+import { addDays, presetRange, toISODate } from './dates.js';
+import DateRangeBar from './components/DateRangeBar.jsx';
 import AddTaskForm from './components/AddTaskForm.jsx';
 import ErrorBanner from './components/ErrorBanner.jsx';
 import MatrixView from './components/MatrixView.jsx';
+import Pager, { usePaged } from './components/Pager.jsx';
 import StatsPanel from './components/StatsPanel.jsx';
 import TaskList from './components/TaskList.jsx';
 import Toolbar from './components/Toolbar.jsx';
@@ -24,9 +26,19 @@ function activeQuery(view) {
   return params;
 }
 
+// The date range applies to both lists and the stats. Presets are computed in
+// the browser's time zone; the offset lets the server turn created_at and
+// completed_at (UTC) into local days.
+function rangeQuery(range) {
+  const { from, to } = range.preset === 'custom' ? range : presetRange(range.preset) || {};
+  if (!from && !to) return {};
+  return { date_field: range.field, date_from: from, date_to: to, utc_offset: -new Date().getTimezoneOffset() };
+}
+
 export default function App() {
   const [view, setView] = useState({ filter: 'all', sort: 'due_date', mode: 'list' });
   const [showArchived, setShowArchived] = useState(false);
+  const [range, setRange] = useState({ field: 'due_date', preset: 'all', from: '', to: '' });
   const [tasks, setTasks] = useState([]);
   const [archived, setArchived] = useState([]);
   const [stats, setStats] = useState(EMPTY_STATS);
@@ -37,16 +49,17 @@ export default function App() {
   // The server is the source of truth: after every change, refetch the lists
   // and the stats together so they can never disagree (D-2).
   const refresh = useCallback(async () => {
+    const dates = rangeQuery(range);
     const [active, done, nextStats] = await Promise.all([
-      api.listTasks(activeQuery(view)),
-      api.listTasks({ status: 'archived' }),
-      api.getStats(),
+      api.listTasks({ ...activeQuery(view), ...dates }),
+      api.listTasks({ status: 'archived', ...dates }),
+      api.getStats(dates),
     ]);
     done.sort((a, b) => (b.completed_at || '').localeCompare(a.completed_at || ''));
     setTasks(active);
     setArchived(done);
     setStats(nextStats);
-  }, [view]);
+  }, [view, range]);
 
   useEffect(() => {
     refresh()
@@ -86,6 +99,11 @@ export default function App() {
   };
 
   const filtered = view.filter !== 'all';
+  // Any change to filters, sort or the date range starts again at page 1.
+  const rangeKey = `${range.field}|${range.preset}|${range.from}|${range.to}`;
+  const activePage = usePaged(tasks, `${view.filter}|${view.sort}|${rangeKey}`);
+  const archivePage = usePaged(archived, `${rangeKey}|${showArchived}`);
+  const ranged = Object.keys(rangeQuery(range)).length > 0;
 
   return (
     <main className={view.mode === 'matrix' ? 'app wide' : 'app'}>
@@ -94,16 +112,20 @@ export default function App() {
       <StatsPanel stats={stats} />
       <AddTaskForm onAdd={(fields) => mutate(() => api.createTask(fields))} />
       <Toolbar view={view} onChange={setView} />
+      <DateRangeBar range={range} onChange={setRange} />
       {loading ? (
         <p className="muted" role="status">Loading tasks…</p>
       ) : view.mode === 'matrix' ? (
         <MatrixView tasks={tasks} {...handlers} />
       ) : (
-        <TaskList
-          tasks={tasks}
-          empty={filtered ? 'No tasks match these filters.' : 'No open tasks. Add one above.'}
-          {...handlers}
-        />
+        <>
+          <TaskList
+            tasks={activePage.items}
+            empty={filtered || ranged ? 'No tasks match these filters.' : 'No open tasks. Add one above.'}
+            {...handlers}
+          />
+          <Pager label="Tasks" {...activePage.pager} />
+        </>
       )}
 
       <section className="archive">
@@ -111,7 +133,13 @@ export default function App() {
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
           Show completed ({archived.length})
         </label>
-        {showArchived && <TaskList tasks={archived} empty="Nothing completed yet." {...handlers} />}
+        {showArchived && (
+          <>
+            <TaskList tasks={archivePage.items}
+              empty={ranged ? 'Nothing completed matches these dates.' : 'Nothing completed yet.'} {...handlers} />
+            <Pager label="Completed" {...archivePage.pager} />
+          </>
+        )}
       </section>
     </main>
   );

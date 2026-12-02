@@ -207,3 +207,22 @@ If concurrent editing mattered, I'd add merge semantics plus an `ETag`/`If-Match
 - Picker: one "Repeats" menu with choices worked out from the due date, the way calendar apps do it (for Mon Dec 7: "Every week on Monday", "Monthly on the first Monday", "Monthly on the last day"), plus an "every N" number. No free-form rule builder.
 - Tests: next-date cases for each rule type, including a 5th Monday, Feb 29 and month-end rollover, run on both stores.
 
+## D-26. Pagination and a date range for lists and stats — Decided (Jordan picked "Client-side pages, server date range", 2026-12-02)
+
+**Ask:** pagination on the open and completed lists (10 to 50 per page, default 10); a date range search on all tasks; stats that follow the range, with presets (this week, last week, this month, last month).
+
+| Option | Pros | Cons |
+|---|---|---|
+| **Client-side pages, server date range (chosen)** | No API change for paging; the brief's `GET /tasks` is unchanged; about 25 min | The browser loads every task, fine at demo scale |
+| Server-side pages (`?page&limit`, returns items plus total) | Scales to large lists | Changes the response shape or needs an envelope; about 40 min, too tight for the freeze |
+| Client-side pages only, no range | Fastest | Drops the date search |
+
+**Choices inside it:**
+- **Which date?** A selector: Due (default, the date that matters for open tasks), Created, or Completed. Tasks with no value for that field (undated tasks, open tasks for Completed) are left out while a range is set.
+- **Time zones:** presets are computed in the browser's time zone (as in D-17/D-18), weeks start on Monday (as the "Next week" snooze does). The browser sends `utc_offset` so the server turns `created_at`/`completed_at` (UTC) into the user's local day.
+- **Default range is "All time", not "This week".** With This week as the default, undated tasks and anything overdue from earlier weeks would disappear from the main list on first load, which hides the most urgent work. This week is one click away.
+- **Stats under a range:** they count the tasks whose chosen date falls in the range. "Pending" and "Overdue" are as of today, not as of the end of the range. `GET /tasks/stats` with no params stays all-time, as the brief expects.
+- **Pagination and the rest:** filters, sort and the range apply to the whole list first; then the page is cut. Changing any of them goes back to page 1. If the list shrinks (for example completing the last task on the last page) the page moves back into range. The matrix view is not paged, because each quadrant needs every task.
+
+**Next step:** server-side paging (`?page`/`?limit` with a total) once lists get large.
+

@@ -148,6 +148,10 @@ Requirement priority: **P0** = required by the brief, **P1** = Jordan's added re
 
 **FR-10c (P1) Filter chips.** All / Overdue / ★ Important / Due this week.
 
+**FR-10d (P1, v5) Pagination.** The open list and the completed list are paged, with a "Per page" menu of 10, 15, 20, 25, 30, 40 or 50 (default 10). Paging happens in the browser over the already filtered and sorted list. Changing a filter, the sort, the date range or the page size goes back to page 1. The matrix view is not paged. (D-26)
+
+**FR-10e (P1, v5) Date range for lists and stats.** A "Date" bar chooses the field (Due, default; Created; Completed) and a range: All time (default), This week, Last week, This month, Last month, or Custom from/to. It applies to the open list, the completed list and the stats. API: optional `date_field`, `date_from`, `date_to`, `utc_offset` on `GET /tasks` and `GET /tasks/stats`; with none of them both stay all-time, as the brief expects. (D-26)
+
 **FR-11 (P0/P1) Add form.** Title (required) plus an optional ★ Important checkbox, due date (date picker), and description (textarea, Markdown supported, shown under "More details" to keep quick-add fast). Enter in the title submits. Shows server validation messages.
 
 **FR-12 (P0) Complete button** on each active task. Completing animates the row fading out of the active list into the archive (FR-10a).

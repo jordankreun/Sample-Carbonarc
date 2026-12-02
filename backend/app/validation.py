@@ -144,6 +144,9 @@ def today(args) -> date:
     return parse_date(raw, "today") if raw else datetime.now(timezone.utc).date()
 
 
+DATE_FIELDS = ("due_date", "created_at", "completed_at")
+
+
 def list_query(args) -> dict:
     status = args.get("status", "all")
     if status not in STATUSES:
@@ -163,8 +166,29 @@ def list_query(args) -> dict:
     if order not in ("asc", "desc"):
         raise _invalid("order", "'order' must be asc or desc")
 
+    date_field = args.get("date_field", "due_date")
+    if date_field not in DATE_FIELDS:
+        raise _invalid("date_field", f"'date_field' must be one of: {', '.join(DATE_FIELDS)}")
+    date_from = args.get("date_from")
+    date_to = args.get("date_to")
+    date_from = parse_date(date_from, "date_from") if date_from else None
+    date_to = parse_date(date_to, "date_to") if date_to else None
+    if date_from and date_to and date_from > date_to:
+        raise _invalid("date_from", "'date_from' must be on or before 'date_to'")
+    raw_offset = args.get("utc_offset", "0")
+    try:
+        utc_offset = int(raw_offset)
+        if not -840 <= utc_offset <= 840:
+            raise ValueError
+    except ValueError:
+        raise _invalid("utc_offset", "'utc_offset' must be minutes east of UTC, from -840 to 840")
+
     return {
         "status": status,
+        "date_field": date_field,
+        "date_from": date_from,
+        "date_to": date_to,
+        "utc_offset": utc_offset,
         "important": flag("important"),
         "overdue": flag("overdue"),
         "due_before": parse_date(due_before, "due_before") if due_before else None,

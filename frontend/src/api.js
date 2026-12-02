@@ -36,7 +36,7 @@ const send = (method, body) => ({ method, body: body ? JSON.stringify(body) : un
 
 export const api = {
   listTasks: (params) => request(`/tasks${withToday(params)}`),
-  getStats: () => request(`/tasks/stats${withToday()}`),
+  getStats: (params) => request(`/tasks/stats${withToday(params)}`),
   createTask: (fields) => request(`/tasks${withToday()}`, send('POST', fields)),
   updateTask: (id, changes) => request(`/tasks/${id}${withToday()}`, send('PATCH', changes)),
   completeTask: (id) => request(`/tasks/${id}/complete`, send('PUT')),

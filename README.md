@@ -40,8 +40,8 @@ npm run dev                    # http://localhost:3000
 ### Tests
 
 ```bash
-cd backend && pytest           # 176 tests (every API test runs on both stores), ~1.5 s
-cd frontend && npm test        # 16 Vitest + Testing Library tests
+cd backend && pytest           # 205 tests (every API test runs on both stores), ~1.5 s
+cd frontend && npm test        # 24 Vitest + Testing Library tests
 ```
 
 ## API
@@ -60,7 +60,7 @@ All the brief's routes and sample `curl` calls work unchanged; everything added 
 | GET | `/tasks/stats` | 200, totals plus `overdue` and `by_importance` | |
 | GET | `/health` | 200, `{"status": "ok"}` | |
 
-`GET /tasks` query parameters (all optional): `status=all|active|archived` (default `all`, as the brief says "list all"), `important=true|false`, `overdue=true|false`, `due_before=YYYY-MM-DD`, `sort=created_at|due_date|important|title`, `order=asc|desc`. Every read accepts `today=YYYY-MM-DD` so "overdue" uses the caller's calendar day (the server falls back to its UTC date).
+`GET /tasks` query parameters (all optional): `status=all|active|archived` (default `all`, as the brief says "list all"), `important=true|false`, `overdue=true|false`, `due_before=YYYY-MM-DD`, `sort=created_at|due_date|important|title`, `order=asc|desc`, and a date range: `date_field=due_date|created_at|completed_at` (default `due_date`), `date_from=YYYY-MM-DD`, `date_to=YYYY-MM-DD` (inclusive), `utc_offset=<minutes east of UTC>` (so timestamps are compared as the caller's local day). `GET /tasks/stats` accepts the same date range; with no parameters both stay all-time. Every read accepts `today=YYYY-MM-DD` so "overdue" uses the caller's calendar day (the server falls back to its UTC date).
 
 Task:
 
@@ -130,6 +130,7 @@ docker-compose.yml
 - **Descriptions are Markdown**, up to 2,000 characters, rendered with raw HTML ignored, so a description can't inject script.
 - **Recurring tasks** (`daily`, `weekly`, `monthly`) need a due date. Completing one archives it and creates the next with the due date moved past today; monthly clamps to month end.
 - **Custom fields:** up to 20 per task; names are lowercase `a-z`, `0-9`, `_` (up to 40 characters); values are text (up to 200), numbers or true/false. `PATCH` with `custom` replaces the whole set; `{}` clears it.
+- **Pagination** happens in the browser (10 per page by default, up to 50) over the already filtered and sorted list; the matrix view isn't paged. **Date range** (Due / Created / Completed; All time, This week, Last week, This month, Last month or custom) applies to both lists and the stats; pending and overdue are as of today. See DECISIONS D-26.
 - **Matrix view:** important = starred; urgent = overdue or due within 2 days (derived from the due date, not stored).
 - **The browser calls the API directly** at `http://localhost:5000`, with CORS allowing `http://localhost:3000`. The browser runs on the host, so it uses the host-mapped port, not the Docker service name.
 - **The frontend container runs the Vite dev server.** Quick to set up; a production build would be served by nginx (see improvements).
@@ -159,6 +160,7 @@ docker-compose.yml
 
 ## What would you improve with 1 extra hour?
 
+1. **Server-side pagination** (`?page`/`?limit` with a total) for large lists; paging is in the browser today.
 1. **Production frontend image**: a multi-stage build served by nginx, which also proxies `/api` to the backend, removing CORS and the dev server.
 2. **Optimistic updates with rollback** so the UI feels instant, with the existing banner on failure.
 3. **Browser end-to-end tests in CI** (Playwright against the compose stack); CI today runs pytest, Vitest, and a Docker smoke test of the brief's `curl` calls.

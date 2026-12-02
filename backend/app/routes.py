@@ -57,7 +57,11 @@ def create_task():
 # <int:task_id> means "stats" can never be read as an id.
 @bp.get("/tasks/stats")
 def task_stats():
-    return jsonify(compute_stats(_store().list(), v.today(request.args)))
+    # Takes the same optional date range as GET /tasks (D-26); with no params it
+    # is all-time, as the brief expects. Overdue/pending are as of today.
+    today = v.today(request.args)
+    q = v.list_query(request.args)
+    return jsonify(compute_stats(filter_tasks(_store().list(), q, today), today))
 
 
 @bp.get("/tasks/<int:task_id>")
