@@ -6,4 +6,5 @@ export default defineConfig({
   // host: true so the server is reachable from outside the container.
   server: { host: true, port: 3000, strictPort: true },
   preview: { host: true, port: 3000, strictPort: true },
+  test: { environment: 'jsdom', setupFiles: './src/test/setup.js' },
 });

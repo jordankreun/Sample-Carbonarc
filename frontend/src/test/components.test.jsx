@@ -1,0 +1,96 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import AddTaskForm from '../components/AddTaskForm.jsx';
+import MatrixView from '../components/MatrixView.jsx';
+import StatsPanel from '../components/StatsPanel.jsx';
+import TaskItem from '../components/TaskItem.jsx';
+
+const task = (over = {}) => ({
+  id: 1, title: 'Write report', completed: false, description: '', priority: 2,
+  due_date: null, created_at: '', completed_at: null, overdue: false, recurrence: null, ...over,
+});
+
+describe('AddTaskForm', () => {
+  it('disables Add for blank input and sends trimmed fields with defaults', async () => {
+    const onAdd = vi.fn().mockResolvedValue(true);
+    render(<AddTaskForm onAdd={onAdd} />);
+    const add = screen.getByRole('button', { name: 'Add' });
+    expect(add).toBeDisabled();
+
+    await userEvent.type(screen.getByLabelText('New task'), '  Write report  {Enter}');
+    expect(onAdd).toHaveBeenCalledWith({
+      title: 'Write report', priority: 2, due_date: null, description: '', recurrence: null,
+    });
+    expect(screen.getByLabelText('New task')).toHaveValue(''); // cleared on success
+  });
+
+  it('keeps the text when the server rejects it', async () => {
+    render(<AddTaskForm onAdd={vi.fn().mockResolvedValue(false)} />);
+    await userEvent.type(screen.getByLabelText('New task'), 'Oops{Enter}');
+    expect(screen.getByLabelText('New task')).toHaveValue('Oops');
+  });
+});
+
+describe('TaskItem', () => {
+  const handlers = () => ({
+    onComplete: vi.fn().mockResolvedValue(true), onRestore: vi.fn(), onDelete: vi.fn(),
+    onSnooze: vi.fn(), onSave: vi.fn(),
+  });
+
+  it('flags overdue tasks with text, not colour alone', () => {
+    render(<ul><TaskItem task={task({ overdue: true, due_date: '2020-01-01' })} {...handlers()} /></ul>);
+    expect(screen.getByText(/Overdue ·/)).toBeInTheDocument();
+  });
+
+  it('archived tasks offer Restore instead of Complete', () => {
+    render(<ul><TaskItem task={task({ completed: true, completed_at: '2026-12-02T10:00:00Z' })} {...handlers()} /></ul>);
+    expect(screen.getByRole('button', { name: 'Restore "Write report"' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Complete/ })).not.toBeInTheDocument();
+  });
+
+  it('snooze "Tomorrow" sends a due-date change', async () => {
+    const h = handlers();
+    render(<ul><TaskItem task={task()} {...h} /></ul>);
+    await userEvent.click(screen.getByRole('button', { name: 'Snooze "Write report"' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Tomorrow' }));
+    expect(h.onSnooze).toHaveBeenCalledWith(1, expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/));
+  });
+
+  it('renders Markdown descriptions without executing raw HTML', () => {
+    const { container } = render(
+      <ul><TaskItem task={task({ description: '**bold** <img src=x onerror=alert(1)> [x](javascript:alert(1))' })} {...handlers()} /></ul>,
+    );
+    expect(container.querySelector('strong')).toHaveTextContent('bold');
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('a')?.getAttribute('href') || '').not.toMatch(/javascript/i);
+  });
+});
+
+describe('StatsPanel', () => {
+  it('shows totals and the per-priority breakdown', () => {
+    const row = (n) => ({ total: n, completed: 0, pending: n, overdue: 0 });
+    render(<StatsPanel stats={{ total: 3, completed: 1, pending: 2, overdue: 1,
+      by_priority: { 0: row(1), 1: row(0), 2: row(2), 3: row(0) } }} />);
+    expect(screen.getByText('Overdue', { selector: '.stat-label' }).previousSibling).toHaveTextContent('1');
+    const immediate = screen.getByRole('row', { name: /Immediate/ });
+    expect(within(immediate).getAllByRole('cell')[0]).toHaveTextContent('1');
+  });
+});
+
+describe('MatrixView', () => {
+  it('places tasks by derived urgency and importance', () => {
+    const today = new Date();
+    const iso = today.toISOString().slice(0, 10);
+    const tasks = [
+      task({ id: 1, title: 'Urgent+Important', priority: 0, due_date: iso }),
+      task({ id: 2, title: 'Important only', priority: 1 }),
+      task({ id: 3, title: 'Neither', priority: 3 }),
+    ];
+    render(<MatrixView tasks={tasks} busyIds={new Set()} onComplete={vi.fn()} onRestore={vi.fn()}
+      onDelete={vi.fn()} onSnooze={vi.fn()} onSave={vi.fn()} />);
+    expect(within(screen.getByRole('region', { name: 'Do now' })).getByText('Urgent+Important')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Schedule' })).getByText('Important only')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Later' })).getByText('Neither')).toBeInTheDocument();
+  });
+});
