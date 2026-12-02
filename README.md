@@ -164,7 +164,8 @@ docker-compose.yml
 3. **Browser end-to-end tests in CI** (Playwright against the compose stack); CI today runs pytest, Vitest, and a Docker smoke test of the brief's `curl` calls.
 4. **Push filtering and stats into SQL** for the SQLite store, and add migrations.
 5. **Typed custom field definitions** (name, type, allowed values) with filtering and sorting by a custom field.
-6. TypeScript for the frontend, to type the API shapes.
+6. **Richer recurrence rules** (requested, deferred): every N weeks, the nth weekday of the month (first Monday, last Friday), first or last day of the month. Plan: a small rule object validated by the API, dates computed with `python-dateutil`'s `rrule`, the current `daily`/`weekly`/`monthly` kept as shorthand, and a picker that offers choices worked out from the due date. See DECISIONS D-25.
+7. TypeScript for the frontend, to type the API shapes.
 
 ## How this was built
 

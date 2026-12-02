@@ -180,6 +180,7 @@ Requirement priority: **P0** = required by the brief, **P1** = Jordan's added re
 - Kanban boards, projects, multiple lists. This stays a single list app. (Tags were here too; free-form custom fields were added in v4 once the core was done, see D-24.)
 - Due times (hour/minute) and reminders/notifications.
 - Rich-text WYSIWYG editing (see D-14).
+- Richer recurrence rules (N-9): requested late, deferred by Jordan as a next-step feature (D-25).
 
 ## 4. Non-functional requirements
 
@@ -214,6 +215,7 @@ Ordered by Jordan's priority, then value per minute. Each is independent, so we 
 | N-6 ✅ built | SQLite `TaskStore` via `STORE=sqlite` | Data survives restarts | 20 min |
 | N-7 ✅ built | GitHub Actions CI running pytest | | 10 min |
 | N-8 | OpenAPI spec | | 15 min |
+| N-9 (next step, deferred by Jordan) | **Richer recurrence rules** | Every N days/weeks/months, nth weekday of the month (first Monday, second Monday, last Friday), first or last day of the month. See D-25 for the approach | 35 to 40 min |
 
 Moved into core requirements in v2: undo complete (now FR-4a), filters (FR-2, FR-10c).
 

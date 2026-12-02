@@ -186,3 +186,24 @@ If concurrent editing mattered, I'd add merge semantics plus an `ETag`/`If-Match
 **Storage:** in memory, a dict (store hands out deep copies so callers can't mutate stored state). In SQLite, a JSON `TEXT` column, with a one-line migration (`ALTER TABLE ... ADD COLUMN`) for databases created before this.
 
 **Not done (the "next step" answer):** typed field *definitions* (a schema per field: name, type, allowed values, required), filtering and sorting by a custom field, and showing them in stats. Free-form fields come first because they need no schema UI; definitions would come once we know which fields people actually use.
+
+## D-25. Richer recurrence rules — Deferred (Jordan, 2026-12-02: "put it as a next step feature request")
+
+**Ask:** recur every 2 weeks, on the first (or second) Monday of the month, the first Friday, the first or last day of the month.
+
+**Why deferred:** requested at 11:42 PT, 48 minutes before the 12:30 freeze. It touches the data model, date maths, the picker and migration, so it was the riskiest thing to add late. The current `daily | weekly | monthly` stays.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **Structured rule, dateutil computes (recommended for later)** `{"freq", "interval", "weekday", "nth", "monthday"}` | Small API that is easy to validate and document; date maths from `python-dateutil`'s `rrule`, a well-tested library | Adds one dependency |
+| Own structured rule, own maths | No dependency | Hand-written nth-weekday and month-end logic, more edge-case bugs |
+| Raw RFC 5545 RRULE strings + dateutil | The standard; portable to calendars | Must restrict which RRULE parts are allowed; harder to validate and explain; the UI still has to build them |
+| Presets only (interval + fixed presets) | Fastest | Not extensible |
+
+**Planned design:**
+- API: a rule object as above. `interval` is 1 to 99, `nth` is 1 to 4 or -1 (last), `monthday` is 1 to 28 or -1 (last day). The strings `daily`, `weekly` and `monthly` stay as shorthand, so the brief's calls and existing tasks keep working.
+- Maths: `rrule(..., dtstart=due).after(max(due, today))`, so steps are counted from the old due date (every 2 weeks keeps its rhythm) and the next task is never already overdue (as in D-20). A plain monthly rule keeps clamping to the month end, because `rrule` would skip months without a 31st.
+- Storage: SQLite stores the rule as JSON in the existing `recurrence` column; rows with the old strings are read as shorthand, so no migration step is needed.
+- Picker: one "Repeats" menu with choices worked out from the due date, the way calendar apps do it (for Mon Dec 7: "Every week on Monday", "Monthly on the first Monday", "Monthly on the last day"), plus an "every N" number. No free-form rule builder.
+- Tests: next-date cases for each rule type, including a 5th Monday, Feb 29 and month-end rollover, run on both stores.
+
