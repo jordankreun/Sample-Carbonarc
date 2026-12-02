@@ -130,3 +130,4 @@ button.link { background: none; border: none; color: #0969da; padding: 0; align-
 .range { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 0.5rem; font-size: 0.9rem; }
 .pager button { background: #fff; color: #1f2328; border-color: var(--border); }
 .pager button:disabled { opacity: 0.5; }
+.custom-filter { display: inline-flex; gap: 0.4rem; align-items: center; }

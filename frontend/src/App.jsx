@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { addDays, presetRange, toISODate } from './dates.js';
 import DateRangeBar from './components/DateRangeBar.jsx';
@@ -23,6 +23,10 @@ function activeQuery(view) {
   if (view.filter === 'overdue') params.overdue = 'true';
   if (view.filter === 'important') params.important = 'true';
   if (view.filter === 'week') params.due_before = toISODate(addDays(new Date(), 6));
+  if (view.customField) {
+    params.custom_field = view.customField;
+    if (view.customValue.trim()) params.custom_value = view.customValue.trim();
+  }
   return params;
 }
 
@@ -36,7 +40,7 @@ function rangeQuery(range) {
 }
 
 export default function App() {
-  const [view, setView] = useState({ filter: 'all', sort: 'due_date', mode: 'list' });
+  const [view, setView] = useState({ filter: 'all', sort: 'due_date', mode: 'list', customField: '', customValue: '' });
   const [showArchived, setShowArchived] = useState(false);
   const [range, setRange] = useState({ field: 'due_date', preset: 'all', from: '', to: '' });
   const [tasks, setTasks] = useState([]);
@@ -98,10 +102,16 @@ export default function App() {
     onSave: (id, changes) => mutate(() => api.updateTask(id, changes), id),
   };
 
-  const filtered = view.filter !== 'all';
+  // Custom field names seen so far, for the sort and filter menus. Kept across
+  // refreshes so filtering by one field doesn't hide the others from the menu.
+  const seenKeys = useRef(new Set());
+  for (const t of [...tasks, ...archived]) Object.keys(t.custom || {}).forEach((k) => seenKeys.current.add(k));
+  const customKeys = [...seenKeys.current].sort();
+
+  const filtered = view.filter !== 'all' || Boolean(view.customField);
   // Any change to filters, sort or the date range starts again at page 1.
   const rangeKey = `${range.field}|${range.preset}|${range.from}|${range.to}`;
-  const activePage = usePaged(tasks, `${view.filter}|${view.sort}|${rangeKey}`);
+  const activePage = usePaged(tasks, `${view.filter}|${view.sort}|${view.customField}|${view.customValue}|${rangeKey}`);
   const archivePage = usePaged(archived, `${rangeKey}|${showArchived}`);
   const ranged = Object.keys(rangeQuery(range)).length > 0;
 
@@ -111,7 +121,7 @@ export default function App() {
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
       <StatsPanel stats={stats} />
       <AddTaskForm onAdd={(fields) => mutate(() => api.createTask(fields))} />
-      <Toolbar view={view} onChange={setView} />
+      <Toolbar view={view} onChange={setView} customKeys={customKeys} />
       <DateRangeBar range={range} onChange={setRange} />
       {loading ? (
         <p className="muted" role="status">Loading tasks…</p>

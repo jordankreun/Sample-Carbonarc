@@ -40,8 +40,8 @@ npm run dev                    # http://localhost:3000
 ### Tests
 
 ```bash
-cd backend && pytest           # 205 tests (every API test runs on both stores), ~1.5 s
-cd frontend && npm test        # 24 Vitest + Testing Library tests
+cd backend && pytest           # 218 tests (every API test runs on both stores), ~1.5 s
+cd frontend && npm test        # 26 Vitest + Testing Library tests
 ```
 
 ## API
@@ -60,7 +60,7 @@ All the brief's routes and sample `curl` calls work unchanged; everything added 
 | GET | `/tasks/stats` | 200, totals plus `overdue` and `by_importance` | |
 | GET | `/health` | 200, `{"status": "ok"}` | |
 
-`GET /tasks` query parameters (all optional): `status=all|active|archived` (default `all`, as the brief says "list all"), `important=true|false`, `overdue=true|false`, `due_before=YYYY-MM-DD`, `sort=created_at|due_date|important|title`, `order=asc|desc`, and a date range: `date_field=due_date|created_at|completed_at` (default `due_date`), `date_from=YYYY-MM-DD`, `date_to=YYYY-MM-DD` (inclusive), `utc_offset=<minutes east of UTC>` (so timestamps are compared as the caller's local day). `GET /tasks/stats` accepts the same date range; with no parameters both stay all-time. Every read accepts `today=YYYY-MM-DD` so "overdue" uses the caller's calendar day (the server falls back to its UTC date).
+`GET /tasks` query parameters (all optional): `status=all|active|archived` (default `all`, as the brief says "list all"), `important=true|false`, `overdue=true|false`, `due_before=YYYY-MM-DD`, `sort=created_at|due_date|important|title|custom:<name>`, `custom_field=<name>` (has that field), `custom_value=<text>` (exact, case-insensitive), `order=asc|desc`, and a date range: `date_field=due_date|created_at|completed_at` (default `due_date`), `date_from=YYYY-MM-DD`, `date_to=YYYY-MM-DD` (inclusive), `utc_offset=<minutes east of UTC>` (so timestamps are compared as the caller's local day). `GET /tasks/stats` accepts the same date range; with no parameters both stay all-time. Every read accepts `today=YYYY-MM-DD` so "overdue" uses the caller's calendar day (the server falls back to its UTC date).
 
 Task:
 
@@ -131,6 +131,7 @@ docker-compose.yml
 - **Recurring tasks** (`daily`, `weekly`, `monthly`) need a due date. Completing one archives it and creates the next with the due date moved past today; monthly clamps to month end.
 - **Custom fields:** up to 20 per task; names are lowercase `a-z`, `0-9`, `_` (up to 40 characters); values are text (up to 200), numbers or true/false. `PATCH` with `custom` replaces the whole set; `{}` clears it.
 - **Pagination** happens in the browser (10 per page by default, up to 50) over the already filtered and sorted list; the matrix view isn't paged. **Date range** (Due / Created / Completed; All time, This week, Last week, This month, Last month or custom) applies to both lists and the stats; pending and overdue are as of today. See DECISIONS D-26.
+- **Custom field sort:** numbers, then text, then true/false; tasks without the field last (D-27).
 - **Matrix view:** important = starred; urgent = overdue or due within 2 days (derived from the due date, not stored).
 - **The browser calls the API directly** at `http://localhost:5000`, with CORS allowing `http://localhost:3000`. The browser runs on the host, so it uses the host-mapped port, not the Docker service name.
 - **The frontend container runs the Vite dev server.** Quick to set up; a production build would be served by nginx (see improvements).

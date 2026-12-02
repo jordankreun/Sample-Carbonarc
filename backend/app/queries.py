@@ -20,6 +20,8 @@ def filter_tasks(tasks: list[Task], q: dict, today: date) -> list[Task]:
             continue
         if q["due_before"] and (t.due_date is None or t.due_date > q["due_before"]):
             continue
+        if q["custom_field"] and not custom_matches(t, q["custom_field"], q["custom_value"]):
+            continue
         if q["date_from"] or q["date_to"]:
             on = task_date(t, q["date_field"], q["utc_offset"])
             if on is None:
@@ -45,7 +47,44 @@ def task_date(task: Task, field: str, utc_offset_minutes: int) -> date | None:
     return (at + timedelta(minutes=utc_offset_minutes)).date()
 
 
+def custom_matches(task: Task, key: str, wanted: str | None) -> bool:
+    """?custom_field=k matches tasks that have k; with ?custom_value=v the value
+    must equal v as text (case-insensitive), so 6, "6" and 6.0 all match "6",
+    and true matches "true" (D-27)."""
+    if key not in task.custom:
+        return False
+    if wanted is None:
+        return True
+    return _as_text(task.custom[key]) == wanted.strip().casefold()
+
+
+def _as_text(value) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return str(value).strip().casefold()
+
+
+# Custom values are untyped, so mixed types need a fixed order (D-27):
+# numbers, then text, then true/false; tasks without the field always last.
+_TYPE_RANK = {"number": 0, "text": 1, "bool": 2}
+
+
+def _custom_key(value):
+    if isinstance(value, bool):
+        return (_TYPE_RANK["bool"], int(value), "")
+    if isinstance(value, (int, float)):
+        return (_TYPE_RANK["number"], value, "")
+    return (_TYPE_RANK["text"], 0, str(value).casefold())
+
+
 def sort_tasks(tasks: list[Task], field: str, descending: bool) -> list[Task]:
+    if field.startswith("custom:"):
+        key = field[len("custom:"):]
+        has = sorted((t for t in tasks if key in t.custom),
+                     key=lambda t: (_custom_key(t.custom[key]), t.id), reverse=descending)
+        return has + [t for t in tasks if key not in t.custom]
     if field == "due_date":
         # No due date always sorts last, whatever the order; ties: important first, then id.
         dated = sorted((t for t in tasks if t.due_date),

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | v2: approved by Jordan (2026-12-02) |
+| Status | v5: v2 approved by Jordan; v3 to v5 changes requested by Jordan (2026-12-02), see notes in §3 |
 | Date | 2026-12-02 |
 | Time box | ~2 hours total (started ~11:03 AM PT) |
 | Process | AI-DLC `poc` scope: intent → requirements (this doc) → code generation → build and test |
@@ -45,6 +45,8 @@ Build a small, working, end-to-end task manager that shows how I structure a bac
 
 Requirement priority: **P0** = required by the brief, **P1** = Jordan's added requirements (v2/v3), **P2** = nice-to-have (see §5). (These tags rank requirements; they are not the task field.)
 
+> **v5 (2026-12-02, Jordan, during construction):** pagination of both lists, 10 to 50 per page (FR-10d); a date range (Due / Created / Completed, with presets) applied to both lists and the stats (FR-10e); sort and filter by custom field values (FR-10f). Richer recurrence rules were requested and deferred to a next step (N-9, D-25). Decisions D-26 and D-27.
+>
 > **v4 (2026-12-02, Jordan):** custom fields: optional `custom` object of up to 20 flat key/value pairs (keys `a-z0-9_`, values string ≤ 200 / number / boolean). Editor in add/edit forms; shown as chips. `PATCH` replaces the whole object (D-24).
 >
 > **v3 (2026-12-02, Jordan):** priority P0–P3 replaced by an `important` yes/no flag (D-23). Urgency still comes only from the due date. Lines below are updated accordingly.
@@ -150,6 +152,8 @@ Requirement priority: **P0** = required by the brief, **P1** = Jordan's added re
 
 **FR-10d (P1, v5) Pagination.** The open list and the completed list are paged, with a "Per page" menu of 10, 15, 20, 25, 30, 40 or 50 (default 10). Paging happens in the browser over the already filtered and sorted list. Changing a filter, the sort, the date range or the page size goes back to page 1. The matrix view is not paged. (D-26)
 
+**FR-10f (P1, v5) Sort and filter by custom field.** The Sort menu lists each custom field name; a "Field" filter picks a name and an optional value. API: `sort=custom:<name>`, `custom_field=<name>`, `custom_value=<text>`. Sort order: numbers, then text (ignoring case), then true/false; tasks without the field always last. The value filter is an exact, case-insensitive text match (`6` matches 6 and 6.0; `true` matches true). (D-27)
+
 **FR-10e (P1, v5) Date range for lists and stats.** A "Date" bar chooses the field (Due, default; Created; Completed) and a range: All time (default), This week, Last week, This month, Last month, or Custom from/to. It applies to the open list, the completed list and the stats. API: optional `date_field`, `date_from`, `date_to`, `utc_offset` on `GET /tasks` and `GET /tasks/stats`; with none of them both stay all-time, as the brief expects. (D-26)
 
 **FR-11 (P0/P1) Add form.** Title (required) plus an optional ★ Important checkbox, due date (date picker), and description (textarea, Markdown supported, shown under "More details" to keep quick-add fast). Enter in the title submits. Shows server validation messages.
@@ -246,6 +250,7 @@ Full trade-offs in `docs/DECISIONS.md`.
 | FR-2 to FR-6, FR-4a, FR-5a | pytest happy-path test per route; sample `curl` calls from the brief all succeed against the running compose stack |
 | FR-3 / FR-5a validation | pytest: title rules, `important` must be a real boolean, bad and impossible dates (2026-02-30), description length, empty PATCH |
 | FR-2 filters and sort | pytest: status, important, overdue, due_before, sort orders, nulls last, bad values |
+| FR-10d to FR-10f | pytest `test_date_range.py`, `test_custom_query.py` (both stores); Vitest `pager.test.jsx`, preset tests in `dates.test.js`, Toolbar custom-field tests |
 | FR-6 stats | pytest: invariants hold; overdue uses `today`; both importance rows present |
 | FR-4, FR-5 404s | pytest: unknown id for complete and delete |
 | FR-8 | pytest: every error response has `error.code` and `error.message`; unknown route and wrong method return JSON |

@@ -226,3 +226,17 @@ If concurrent editing mattered, I'd add merge semantics plus an `ETag`/`If-Match
 
 **Next step:** server-side paging (`?page`/`?limit` with a total) once lists get large.
 
+## D-27. Sort and filter by custom field values — Applied (Jordan asked, 2026-12-02)
+
+Custom values are untyped (D-24), so mixed types need a fixed order.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **Server-side, like the other filters (chosen)** `sort=custom:<name>`, `custom_field`, `custom_value` | The UI and `curl` see the same results; tested in pytest on both stores | Three more query params |
+| Client-side only | No API change | Sorting would only apply to what the browser has, and curl users can't use it |
+
+- **Sort order:** numbers, then text (ignoring case), then true/false. Tasks without the field are always last, in either direction (as with undated tasks in D-17).
+- **Filter:** `custom_field` alone means "has this field"; with `custom_value` it's an exact, case-insensitive match on the value as text, so `6` matches 6 and 6.0, and `true` matches true. No ranges or "contains" yet.
+- **UI:** the Sort menu gets a "Custom field" group, and a "Field" menu plus value box filter the open list. The menus list every field name seen so far.
+- **Next step:** typed field definitions (D-24) would allow numeric ranges and proper date fields.
+

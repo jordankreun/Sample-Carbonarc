@@ -160,8 +160,17 @@ def list_query(args) -> dict:
 
     due_before = args.get("due_before")
     sort = args.get("sort", "created_at")
-    if sort not in SORT_FIELDS:
-        raise _invalid("sort", f"'sort' must be one of: {', '.join(SORT_FIELDS)}")
+    if sort.startswith("custom:"):
+        if not CUSTOM_KEY.match(sort[len("custom:"):]):
+            raise _invalid("sort", "'sort=custom:<name>' needs a custom field name (a-z, 0-9, _)")
+    elif sort not in SORT_FIELDS:
+        raise _invalid("sort", f"'sort' must be one of: {', '.join(SORT_FIELDS)}, or custom:<name>")
+    custom_field = args.get("custom_field")
+    if custom_field is not None and not CUSTOM_KEY.match(custom_field):
+        raise _invalid("custom_field", "'custom_field' must be a custom field name (a-z, 0-9, _)")
+    custom_value = args.get("custom_value")
+    if custom_value is not None and custom_field is None:
+        raise _invalid("custom_value", "'custom_value' needs 'custom_field'")
     order = args.get("order", "asc")
     if order not in ("asc", "desc"):
         raise _invalid("order", "'order' must be asc or desc")
@@ -185,6 +194,8 @@ def list_query(args) -> dict:
 
     return {
         "status": status,
+        "custom_field": custom_field,
+        "custom_value": custom_value,
         "date_field": date_field,
         "date_from": date_from,
         "date_to": date_to,

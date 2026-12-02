@@ -128,3 +128,22 @@ describe('custom fields', () => {
     expect(within(chips).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['client Acme', 'sprint 4']);
   });
 });
+
+describe('Toolbar custom fields', () => {
+  it('offers custom fields for sorting and filtering', async () => {
+    const { default: Toolbar } = await import('../components/Toolbar.jsx');
+    const onChange = vi.fn();
+    const view = { filter: 'all', sort: 'due_date', mode: 'list', customField: '', customValue: '' };
+    render(<Toolbar view={view} onChange={onChange} customKeys={['client', 'estimate_hours']} />);
+    expect(screen.getAllByRole('option', { name: 'estimate hours' })).toHaveLength(2); // sort + filter menus
+    expect(document.querySelector('option[value="custom:estimate_hours"]')).not.toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText('Filter by custom field'), 'client');
+    expect(onChange).toHaveBeenCalledWith({ ...view, customField: 'client', customValue: '' });
+  });
+
+  it('hides the custom controls when no task has custom fields', async () => {
+    const { default: Toolbar } = await import('../components/Toolbar.jsx');
+    render(<Toolbar view={{ filter: 'all', sort: 'due_date', customField: '', customValue: '' }} onChange={() => {}} />);
+    expect(screen.queryByLabelText('Filter by custom field')).not.toBeInTheDocument();
+  });
+});
