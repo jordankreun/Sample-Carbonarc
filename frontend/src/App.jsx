@@ -117,12 +117,14 @@ export default function App() {
 
   return (
     <main className={view.mode === 'matrix' ? 'app wide' : 'app'}>
-      <h1>Tasks</h1>
+      <header className="page-header">
+        <h1>Tasks</h1>
+        <DateRangeBar range={range} onChange={setRange} />
+      </header>
       <ErrorBanner message={error} onDismiss={() => setError(null)} />
       <StatsPanel stats={stats} />
       <AddTaskForm onAdd={(fields) => mutate(() => api.createTask(fields))} />
       <Toolbar view={view} onChange={setView} customKeys={customKeys} />
-      <DateRangeBar range={range} onChange={setRange} />
       {loading ? (
         <p className="muted" role="status">Loading tasks…</p>
       ) : view.mode === 'matrix' ? (

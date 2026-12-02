@@ -154,7 +154,7 @@ Requirement priority: **P0** = required by the brief, **P1** = Jordan's added re
 
 **FR-10f (P1, v5) Sort and filter by custom field.** The Sort menu lists each custom field name; a "Field" filter picks a name and an optional value. API: `sort=custom:<name>`, `custom_field=<name>`, `custom_value=<text>`. Sort order: numbers, then text (ignoring case), then true/false; tasks without the field always last. The value filter is an exact, case-insensitive text match (`6` matches 6 and 6.0; `true` matches true). (D-27)
 
-**FR-10e (P1, v5) Date range for lists and stats.** A "Date" bar chooses the field (Due, default; Created; Completed) and a range: All time (default), This week, Last week, This month, Last month, or Custom from/to. It applies to the open list, the completed list and the stats. API: optional `date_field`, `date_from`, `date_to`, `utc_offset` on `GET /tasks` and `GET /tasks/stats`; with none of them both stay all-time, as the brief expects. (D-26)
+**FR-10e (P1, v5) Date range for lists and stats.** A "Date" bar at the top right of the page (it scopes the stats too) chooses the field (Due, default; Created; Completed) and a range: All time (default), This week, Last week, This month, Last month, or Custom from/to. It applies to the open list, the completed list and the stats. API: optional `date_field`, `date_from`, `date_to`, `utc_offset` on `GET /tasks` and `GET /tasks/stats`; with none of them both stay all-time, as the brief expects. (D-26)
 
 **FR-11 (P0/P1) Add form.** Title (required) plus an optional ★ Important checkbox, due date (date picker), and description (textarea, Markdown supported, shown under "More details" to keep quick-add fast). Enter in the title submits. Shows server validation messages.
 

@@ -131,3 +131,8 @@ button.link { background: none; border: none; color: #0969da; padding: 0; align-
 .pager button { background: #fff; color: #1f2328; border-color: var(--border); }
 .pager button:disabled { opacity: 0.5; }
 .custom-filter { display: inline-flex; gap: 0.4rem; align-items: center; }
+
+/* Date range sits top-right: it scopes the stats as well as the lists (D-26). */
+.page-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+.page-header h1 { margin: 0; }
+.page-header .range { margin-bottom: 0; }
