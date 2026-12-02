@@ -45,6 +45,8 @@ Build a small, working, end-to-end task manager that shows how I structure a bac
 
 Requirement priority: **P0** = required by the brief, **P1** = Jordan's added requirements (v2/v3), **P2** = nice-to-have (see §5). (These tags rank requirements; they are not the task field.)
 
+> **v5.1 (2026-12-02, Jordan):** snoozing a recurring task moves only that occurrence; the series stays anchored to its `scheduled_date` (new `PUT /tasks/<id>/snooze`, D-28).
+>
 > **v5 (2026-12-02, Jordan, during construction):** pagination of both lists, 10 to 50 per page (FR-10d); a date range (Due / Created / Completed, with presets) applied to both lists and the stats (FR-10e); sort and filter by custom field values (FR-10f). Richer recurrence rules were requested and deferred to a next step (N-9, D-25). Decisions D-26 and D-27.
 >
 > **v4 (2026-12-02, Jordan):** custom fields: optional `custom` object of up to 20 flat key/value pairs (keys `a-z0-9_`, values string ≤ 200 / number / boolean). Editor in add/edit forms; shown as chips. `PATCH` replaces the whole object (D-24).

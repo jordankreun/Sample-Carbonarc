@@ -147,3 +147,13 @@ describe('Toolbar custom fields', () => {
     expect(screen.queryByLabelText('Filter by custom field')).not.toBeInTheDocument();
   });
 });
+
+describe('snoozed recurring task', () => {
+  it('shows the scheduled date it was snoozed from', () => {
+    const task = { id: 9, title: 'Rent', completed: false, description: '', important: false, due_date: '2026-12-08',
+      scheduled_date: '2026-12-01', overdue: false, recurrence: 'monthly', custom: {}, completed_at: null };
+    render(<TaskItem task={task} busy={false} onComplete={() => {}} onRestore={() => {}} onDelete={() => {}}
+      onSnooze={() => {}} onSave={() => {}} />);
+    expect(screen.getByText(/snoozed from Dec 1/)).toBeInTheDocument();
+  });
+});

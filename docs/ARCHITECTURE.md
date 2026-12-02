@@ -46,7 +46,7 @@ There is no separate service layer: routes call the store and the pure query fun
 | File | Responsibility |
 |---|---|
 | `app/__init__.py` | `create_app(store)` factory: picks the store from `STORE`, CORS, 16 KB body limit, error handlers, blueprint |
-| `app/routes.py` | The 9 routes: `/health`, `GET/POST /tasks`, `/tasks/stats`, `GET/PATCH /tasks/<id>`, `/complete`, `/incomplete`, `DELETE` |
+| `app/routes.py` | The 10 routes: `/health`, `GET/POST /tasks`, `/tasks/stats`, `GET/PATCH /tasks/<id>`, `/snooze`, `/complete`, `/incomplete`, `DELETE` |
 | `app/validation.py` | Field validators (title, description, important, due_date, recurrence, custom) and query-param parsing (filters, sort, date range, custom field) |
 | `app/queries.py` | Pure functions: `filter_tasks`, `sort_tasks`, `compute_stats`, date-range and custom-field matching |
 | `app/store.py` | `Task` model, `TaskStore` interface, `InMemoryTaskStore`, recurrence date maths |
@@ -83,7 +83,7 @@ Helpers: `api.js` (every call, errors become messages), `dates.js` (local dates,
 | Important flag | `validation.important`, `queries` | `TaskItem` ★, `StatsPanel` | D-23 |
 | Markdown description | stored as text | `Markdown.jsx` (raw HTML off) | D-14 |
 | Archive on complete, restore | `/complete`, `/incomplete` | archive toggle in `App.jsx` | D-16 |
-| Snooze | `PATCH due_date` | `TaskItem` snooze menu, `dates.snoozePresets` | D-17 |
+| Snooze | `PUT /snooze` (moves `due_date`, keeps `scheduled_date`) | `TaskItem` snooze menu, `dates.snoozePresets` | D-17, D-28 |
 | Filters and sort | `validation.list_query`, `queries` | `Toolbar` | D-17 |
 | Eisenhower matrix | (client-side grouping) | `MatrixView` | D-15 |
 | Recurring tasks | `store.next_due_date`, `/complete` | repeat select | D-20 (richer rules deferred: D-25) |

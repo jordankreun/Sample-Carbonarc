@@ -98,7 +98,7 @@ export default function App() {
     onComplete: (id) => mutate(() => api.completeTask(id), id),
     onRestore: (id) => mutate(() => api.restoreTask(id), id),
     onDelete: (id) => mutate(() => api.deleteTask(id), id),
-    onSnooze: (id, date) => mutate(() => api.updateTask(id, { due_date: date }), id),
+    onSnooze: (id, date) => mutate(() => api.snoozeTask(id, date), id),
     onSave: (id, changes) => mutate(() => api.updateTask(id, changes), id),
   };
 

@@ -39,6 +39,8 @@ export const api = {
   getStats: (params) => request(`/tasks/stats${withToday(params)}`),
   createTask: (fields) => request(`/tasks${withToday()}`, send('POST', fields)),
   updateTask: (id, changes) => request(`/tasks/${id}${withToday()}`, send('PATCH', changes)),
+  // Snooze moves only this occurrence; a recurring series keeps its schedule (D-28).
+  snoozeTask: (id, date) => request(`/tasks/${id}/snooze${withToday()}`, send('PUT', { due_date: date })),
   completeTask: (id) => request(`/tasks/${id}/complete`, send('PUT')),
   restoreTask: (id) => request(`/tasks/${id}/incomplete`, send('PUT')),
   deleteTask: (id) => request(`/tasks/${id}`, send('DELETE')),

@@ -51,6 +51,9 @@ class Task:
     completed_at: str | None = None
     recurrence: str | None = None
     custom: dict = field(default_factory=dict)
+    # The date a recurring occurrence was scheduled for. Snoozing moves due_date
+    # only, so the series stays anchored to this date (D-28).
+    scheduled_date: date | None = None
 
     @property
     def archived(self) -> bool:
@@ -73,11 +76,12 @@ class Task:
             "overdue": self.is_overdue(today),
             "recurrence": self.recurrence,
             "custom": dict(self.custom),
+            "scheduled_date": self.scheduled_date.isoformat() if self.scheduled_date else None,
         }
 
 
 # Fields a client may change through PATCH. Completion has its own routes.
-EDITABLE_FIELDS = ("title", "description", "important", "due_date", "recurrence", "custom")
+EDITABLE_FIELDS = ("title", "description", "important", "due_date", "recurrence", "custom", "scheduled_date")
 
 
 class TaskStore(ABC):
@@ -127,7 +131,7 @@ class InMemoryTaskStore(TaskStore):
         with self._lock:
             task = Task(id=self._next_id, title=title, description=description,
                         important=important, due_date=due_date, recurrence=recurrence,
-                        custom=dict(custom or {}))
+                        custom=dict(custom or {}), scheduled_date=due_date)
             self._tasks[task.id] = task
             self._next_id += 1  # ids are never reused after delete
             return _copy(task)

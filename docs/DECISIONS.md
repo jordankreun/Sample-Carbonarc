@@ -240,3 +240,19 @@ Custom values are untyped (D-24), so mixed types need a fixed order.
 - **UI:** the Sort menu gets a "Custom field" group, and a "Field" menu plus value box filter the open list. The menus list every field name seen so far.
 - **Next step:** typed field definitions (D-24) would allow numeric ranges and proper date fields.
 
+## D-28. Snoozing a recurring task keeps the series on schedule — Applied (Jordan asked, 2026-12-02)
+
+**Before:** snooze was a `PATCH` of `due_date`, and the next occurrence was computed from `due_date`, so snoozing a monthly task due on the 1st by a week moved the whole series to the 8th.
+
+**Now:** each task has a `scheduled_date`. Snooze (`PUT /tasks/<id>/snooze {"due_date": ...}`) moves only `due_date`; editing the due date with `PATCH` moves both (it reschedules the series). Completing a recurring task steps from `scheduled_date`, so a task due on the 1st, snoozed to the 8th, still comes back on the 1st of next month.
+
+**Snoozed past the next occurrence:** the next task is the first scheduled date after both today and the snoozed date. Example: due Dec 1, snoozed to Jan 10, done Dec 20: next is Feb 1. The snoozed task stands in for the Jan 1 slot, so you never get a new task dated before the one you just finished.
+
+| Option | Pros | Cons |
+|---|---|---|
+| **Separate scheduled date + snooze endpoint (chosen)** | Series never drifts; edit and snooze mean different things, explicitly | One more field and one more route |
+| Keep `PATCH`, add a `snooze: true` flag | No new route | A flag that changes what a field update means is easy to misuse |
+| Recompute from `created_at` and the rule | No new field | Breaks when the user edits the due date on purpose |
+
+SQLite migration adds the column and backfills it from `due_date`. Known limitation (unchanged): monthly steps clamp to month end from the previous occurrence, so Jan 31 → Feb 28 → Mar 28; the richer rules in D-25 would fix that.
+

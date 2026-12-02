@@ -24,22 +24,26 @@ CREATE TABLE IF NOT EXISTS tasks (
     created_at   TEXT    NOT NULL,
     completed_at TEXT,
     recurrence   TEXT,
-    custom       TEXT    NOT NULL DEFAULT '{}'  -- JSON object
+    custom       TEXT    NOT NULL DEFAULT '{}',  -- JSON object
+    scheduled_date TEXT  -- recurring series anchor; snooze moves due_date only (D-28)
 )
 """
-COLUMNS = "id, title, completed, description, important, due_date, created_at, completed_at, recurrence, custom"
+COLUMNS = ("id, title, completed, description, important, due_date, created_at, completed_at, recurrence, custom, "
+           "scheduled_date")
 
 
 def _row_to_task(row) -> Task:
-    (id_, title, completed, description, important, due, created_at, completed_at, recurrence, custom) = row
+    (id_, title, completed, description, important, due, created_at, completed_at, recurrence, custom,
+     scheduled) = row
     return Task(id=id_, title=title, completed=bool(completed), description=description,
                 important=bool(important), due_date=date.fromisoformat(due) if due else None,
                 created_at=created_at, completed_at=completed_at, recurrence=recurrence,
-                custom=json.loads(custom or "{}"))
+                custom=json.loads(custom or "{}"),
+                scheduled_date=date.fromisoformat(scheduled) if scheduled else None)
 
 
 def _to_db(key, value):
-    if key == "due_date" and value is not None:
+    if key in ("due_date", "scheduled_date") and value is not None:
         return value.isoformat()
     if key == "custom":
         return json.dumps(value)
@@ -57,6 +61,9 @@ class SqliteTaskStore(TaskStore):
             cols = {r[1] for r in self._conn.execute("PRAGMA table_info(tasks)")}
             if "custom" not in cols:
                 self._conn.execute("ALTER TABLE tasks ADD COLUMN custom TEXT NOT NULL DEFAULT '{}'")
+            if "scheduled_date" not in cols:
+                self._conn.execute("ALTER TABLE tasks ADD COLUMN scheduled_date TEXT")
+                self._conn.execute("UPDATE tasks SET scheduled_date = due_date")
 
     def _fetch(self, task_id: int) -> Task | None:
         row = self._conn.execute(f"SELECT {COLUMNS} FROM tasks WHERE id = ?", (task_id,)).fetchone()
@@ -71,10 +78,10 @@ class SqliteTaskStore(TaskStore):
                custom=None) -> Task:
         with self._lock, self._conn:
             cur = self._conn.execute(
-                "INSERT INTO tasks (title, description, important, due_date, created_at, recurrence, custom) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO tasks (title, description, important, due_date, created_at, recurrence, custom, "
+                "scheduled_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (title, description, int(important), _to_db("due_date", due_date), utc_now_iso(), recurrence,
-                 json.dumps(custom or {})),
+                 json.dumps(custom or {}), _to_db("due_date", due_date)),
             )
             return self._fetch(cur.lastrowid)
 

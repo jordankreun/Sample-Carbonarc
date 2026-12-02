@@ -40,8 +40,9 @@ def test_migrates_database_without_custom_column(tmp_path):
                  "completed INTEGER NOT NULL DEFAULT 0, description TEXT NOT NULL DEFAULT '', "
                  "important INTEGER NOT NULL DEFAULT 0, due_date TEXT, created_at TEXT NOT NULL, "
                  "completed_at TEXT, recurrence TEXT)")
-    conn.execute("INSERT INTO tasks (title, created_at) VALUES ('old', '2026-12-01T00:00:00Z')")
+    conn.execute("INSERT INTO tasks (title, created_at, due_date) VALUES ('old', '2026-12-01T00:00:00Z', '2026-12-05')")
     conn.commit()
     conn.close()
     [task] = SqliteTaskStore(path).list()
     assert (task.title, task.custom) == ("old", {})
+    assert str(task.scheduled_date) == "2026-12-05"  # backfilled from due_date

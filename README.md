@@ -42,8 +42,8 @@ npm run dev                    # http://localhost:3000
 ### Tests
 
 ```bash
-cd backend && pytest           # 218 tests (every API test runs on both stores), ~1.5 s
-cd frontend && npm test        # 26 Vitest + Testing Library tests
+cd backend && pytest           # 232 tests (every API test runs on both stores), ~1.5 s
+cd frontend && npm test        # 27 Vitest + Testing Library tests
 ```
 
 ## API
@@ -56,6 +56,7 @@ All the brief's routes and sample `curl` calls work unchanged; everything added 
 | POST | `/tasks` | 201, the task, `Location` header | 400 `invalid_json` / `validation_error`, 413, 415 |
 | GET | `/tasks/<id>` | 200, the task | 404 |
 | PATCH | `/tasks/<id>` | 200, the task (any of `title`, `description`, `important`, `due_date`, `recurrence`, `custom`; `null` clears the due date) | 400, 404 |
+| PUT | `/tasks/<id>/snooze` | 200, the task, body `{"due_date": "YYYY-MM-DD"}`: moves this occurrence only; a recurring series keeps its `scheduled_date` | 400, 404 |
 | PUT | `/tasks/<id>/complete` | 200, completes and archives (idempotent); for a recurring task also returns `next_task` | 404 |
 | PUT | `/tasks/<id>/incomplete` | 200, restores from the archive | 404 |
 | DELETE | `/tasks/<id>` | 204 | 404 |
@@ -92,7 +93,7 @@ curl -X POST http://localhost:5000/tasks -H "Content-Type: application/json" -d 
 curl -X POST http://localhost:5000/tasks -H "Content-Type: application/json" -d '{"title": "Ship it", "important": true, "due_date": "2026-12-05"}'
 curl http://localhost:5000/tasks
 curl "http://localhost:5000/tasks?status=active&sort=due_date"
-curl -X PATCH http://localhost:5000/tasks/1 -H "Content-Type: application/json" -d '{"due_date": "2026-12-09"}'   # snooze
+curl -X PUT http://localhost:5000/tasks/1/snooze -H "Content-Type: application/json" -d '{"due_date": "2026-12-09"}'
 curl -X PUT http://localhost:5000/tasks/1/complete
 curl -X DELETE http://localhost:5000/tasks/1
 curl http://localhost:5000/tasks/stats
@@ -128,7 +129,7 @@ docker-compose.yml
 - **Completing a task archives it.** It leaves the main list and appears under "Show completed", where it can be restored (`/incomplete`). Completing twice returns 200 and keeps the first `completed_at`. Deleting a missing id returns 404, as the brief asks.
 - **Importance is a yes/no flag** (★, default no). An earlier version had four priority levels (P0 to P3); I simplified it to two so each task has one way to be important (the flag) and one way to be urgent (its due date). See DECISIONS D-23.
 - **Due dates are calendar dates** (no time of day). Overdue means due before today and not completed. The UI sends the user's local date so this is right in their time zone.
-- **Snooze** sets a new due date: Tomorrow, Next week (next Monday), or a picked date, computed in the browser's time zone.
+- **Snooze** sets a new due date: Tomorrow, Next week (next Monday), or a picked date, computed in the browser's time zone. For a recurring task it moves only that occurrence: the next one still lands on the original schedule (a task due on the 1st, snoozed a week, comes back on the 1st). See D-28.
 - **Descriptions are Markdown**, up to 2,000 characters, rendered with raw HTML ignored, so a description can't inject script.
 - **Recurring tasks** (`daily`, `weekly`, `monthly`) need a due date. Completing one archives it and creates the next with the due date moved past today; monthly clamps to month end.
 - **Custom fields:** up to 20 per task; names are lowercase `a-z`, `0-9`, `_` (up to 40 characters); values are text (up to 200), numbers or true/false. `PATCH` with `custom` replaces the whole set; `{}` clears it.

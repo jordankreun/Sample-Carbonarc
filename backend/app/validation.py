@@ -138,6 +138,13 @@ def update_payload(payload) -> dict:
     return changes
 
 
+def snooze_payload(payload) -> date:
+    payload = require_object(payload)
+    if payload.get("due_date") is None:
+        raise _invalid("due_date", "'due_date' is required to snooze")
+    return parse_date(payload["due_date"], "due_date")
+
+
 def today(args) -> date:
     """The caller's 'today' (?today=YYYY-MM-DD), else the server's UTC date (D-18)."""
     raw = args.get("today")

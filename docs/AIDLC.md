@@ -44,14 +44,16 @@ How to do it properly next time: start Claude Code inside the repository so the 
 | 11:48 | PRD v5: pagination, date range for lists and stats (Jordan's card choice) | a6ebdcb, D-26 |
 | 11:50 | Sort and filter by custom field values | 949dc1a, D-27 |
 | 11:52 | This page; CI smoke-test retry fix | 072eabb |
-| 11:56 | Architecture map; code-plan deviation noted (Jordan) | this commit |
+| 11:56 | Architecture map; code-plan deviation noted (Jordan) | 7ecb385 |
+| 11:59 | Date range moved to the page header (Jordan) | c3822d8 |
+| 12:08 | Snooze keeps recurring series on schedule (Jordan) | D-28 |
 
 ## Build and test report
 
 | Check | Result |
 |---|---|
-| Backend: `cd backend && pytest` | 218 passed in ~1.8 s; every API test runs on both the in-memory and SQLite stores |
-| Frontend: `cd frontend && npm test` | 26 passed (Vitest + Testing Library: forms, task item, stats, matrix, custom fields, pagination, date presets) |
+| Backend: `cd backend && pytest` | 232 passed in ~2 s; every API test runs on both the in-memory and SQLite stores |
+| Frontend: `cd frontend && npm test` | 27 passed (Vitest + Testing Library: forms, task item, stats, matrix, custom fields, pagination, date presets) |
 | Frontend build: `npm run build` | Passes |
 | Docker: `docker compose up --build` | Both containers healthy; the brief's `curl` calls succeed; UI checked in a browser (Playwright) after each feature |
 | CI (GitHub Actions) | Three jobs: backend pytest, frontend test + build, Docker compose smoke test |

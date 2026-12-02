@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { dueLabel, snoozePresets } from '../dates.js';
+import { dueLabel, fromISODate, snoozePresets } from '../dates.js';
 import { RECURRENCES } from '../importance.js';
 import CustomFieldsEditor, { CustomFieldChips, customToRows, rowsToCustom } from './CustomFieldsEditor.jsx';
 import Markdown from './Markdown.jsx';
@@ -132,6 +132,11 @@ export default function TaskItem({ task, busy, onComplete, onRestore, onDelete, 
             {task.recurrence && (
               <span className="repeat" title="Completing this creates the next one">
                 ↻ {RECURRENCES.find((r) => r.value === task.recurrence)?.label}
+              </span>
+            )}
+            {task.recurrence && !task.completed && task.scheduled_date && task.scheduled_date !== task.due_date && (
+              <span className="repeat" title="Snoozed; the series stays on its schedule">
+                snoozed from {fromISODate(task.scheduled_date).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
               </span>
             )}
             {task.completed && task.completed_at && (
