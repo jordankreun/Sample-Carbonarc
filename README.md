@@ -71,7 +71,8 @@ Task:
 {"id": 1, "title": "Write report", "completed": false, "description": "Draft **Q4**",
  "important": true, "due_date": "2026-12-05", "created_at": "2026-12-02T19:12:01Z",
  "completed_at": null, "overdue": false, "recurrence": null,
- "custom": {"client": "Acme", "estimate_hours": 6, "billable": true}}
+ "custom": {"client": "Acme", "estimate_hours": 6, "billable": true},
+ "scheduled_date": "2026-12-05"}
 ```
 
 Stats:

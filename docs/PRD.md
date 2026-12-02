@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | Final (v5.3, code frozen ~12:15 PT, one CSS fix after). v2 approved by Jordan; v3 to v5.2 changes requested by Jordan (2026-12-02), see notes in §3 |
+| Status | Final (v5.4, code frozen ~12:15 PT, one CSS fix after). v2 approved by Jordan; v3 to v5.2 changes requested by Jordan (2026-12-02), see notes in §3 |
 | Date | 2026-12-02 |
 | Time box | ~2 hours total (started ~11:03 AM PT) |
 | Process | AI-DLC `poc` scope: intent → requirements (this doc) → code generation → build and test |
@@ -45,6 +45,8 @@ Build a small, working, end-to-end task manager that shows how I structure a bac
 
 Requirement priority: **P0** = required by the brief, **P1** = Jordan's added requirements (v2/v3), **P2** = nice-to-have (see §5). (These tags rank requirements; they are not the task field.)
 
+> **v5.4 (2026-12-02, Jordan's review):** §3.1 data model and §3.2 API brought in line with the code: `recurrence`, `custom`, `scheduled_date`, the snooze route, and every query parameter.
+>
 > **v5.3 (2026-12-02, Jordan):** list and matrix share one page width on desktop; mobile/PWA logged as next step N-11 (D-30).
 >
 > **v5.2 (2026-12-02, Jordan):** search box matching title or any custom field value (FR-10g, D-29); richer search operators deferred (N-10).
@@ -73,7 +75,10 @@ Requirement priority: **P0** = required by the brief, **P1** = Jordan's added re
   "due_date": "2026-12-05",
   "created_at": "2026-12-02T19:30:00Z",
   "completed_at": null,
-  "overdue": false
+  "overdue": false,
+  "recurrence": "monthly",
+  "custom": {"client": "Acme", "estimate_hours": 6, "billable": true},
+  "scheduled_date": "2026-12-05"
 }
 ```
 
@@ -88,6 +93,11 @@ Requirement priority: **P0** = required by the brief, **P1** = Jordan's added re
 | `created_at` | ISO-8601 UTC | Server-set | now |
 | `completed_at` | ISO-8601 UTC or `null` | Set on complete, cleared on undo | `null` |
 | `overdue` | bool, derived | `due_date < today` and not completed. Not stored | |
+| `recurrence` | `"daily"`, `"weekly"`, `"monthly"` or `null` | Needs a `due_date`. Completing creates the next task (N-2, D-20). Richer rules deferred (D-25) | `null` |
+| `custom` | object | Custom fields: up to 20 flat key/value pairs. Keys `^[a-z0-9_]{1,40}$`; values text (trimmed, ≤ 200), finite number or `true`/`false`; no `null`, no nesting. `PATCH` replaces the whole object, `{}` clears it (D-24). Searchable, sortable, filterable (D-27, D-29) | `{}` |
+| `scheduled_date` | `YYYY-MM-DD` or `null`, server-owned | The date this occurrence was scheduled for. Set from `due_date` on create and on a `PATCH` of `due_date`; snooze leaves it alone, and the next recurrence steps from it (D-28) | = `due_date` |
+
+Stored as the in-memory `Task` dataclass (`backend/app/store.py`) or the `tasks` table (`backend/app/sqlite_store.py`: `custom` as JSON text, small migrations add `custom` and `scheduled_date` to older databases).
 
 **FR-1a Archive.** A completed task is "archived": it leaves the main list but stays retrievable and filterable (decision D-16). Undo complete brings it back.
 
@@ -102,31 +112,36 @@ Requirement priority: **P0** = required by the brief, **P1** = Jordan's added re
   - `important=true|false`.
   - `overdue=true`.
   - `due_before=YYYY-MM-DD` (upcoming: due on or before a date).
-- Optional `sort=due_date|important|created_at|title` with `order=asc|desc`. Default `created_at` ascending (creation order, as before). For `due_date`, tasks with no due date sort last; ties put important first, then id.
+  - `q=<text>`: title or any custom field value contains it, ignoring case (FR-10g, D-29).
+  - `custom_field=<name>` (has that field), with optional `custom_value=<text>` (exact, case-insensitive) (FR-10f, D-27).
+  - `date_field=due_date|created_at|completed_at`, `date_from`, `date_to` (inclusive), `utc_offset=<minutes east of UTC>` (FR-10e, D-26).
+- Optional `sort=due_date|important|created_at|title|custom:<name>` with `order=asc|desc`. Default `created_at` ascending (creation order, as before). For `due_date`, tasks with no due date sort last; ties put important first, then id.
 - Invalid filter or sort values → `400 validation_error` naming the parameter.
 
 **FR-3 (P0) Create task** `POST /tasks`
-- Body: `{"title": "..."}` is enough (brief's sample `curl` unchanged). Optional: `description`, `important`, `due_date`, `recurrence`.
+- Body: `{"title": "..."}` is enough (brief's sample `curl` unchanged). Optional: `description`, `important`, `due_date`, `recurrence`, `custom`.
 - 201 with the created task and a `Location: /tasks/<id>` header.
 - Validation (400 `validation_error` with `field`):
   - `title`: required string, non-blank after trim, ≤ 200.
   - `description`: string ≤ 2,000 (or `null` → `""`).
   - `important`: `true` or `false` only (not 1/0 or strings).
   - `due_date`: `YYYY-MM-DD` real calendar date, or `null`. Past dates are allowed (you can log something already overdue).
+  - `recurrence`: `daily`, `weekly`, `monthly` or `null`; needs a `due_date`.
+  - `custom`: see FR-1 (field names, value types, at most 20).
 - Body not JSON → 415; malformed JSON or not an object → `400 invalid_json`.
-- Unknown fields ignored; `id`, `completed`, `created_at`, `completed_at` are server-owned and ignored.
+- Unknown fields ignored; `id`, `completed`, `created_at`, `completed_at`, `scheduled_date` are server-owned and ignored.
 
-**FR-4 (P0) Complete task** `PUT /tasks/<id>/complete` → 200 with the task, `completed: true`, `completed_at` set (archived). Idempotent (completing again keeps the original `completed_at`). Unknown id → 404.
+**FR-4 (P0) Complete task** `PUT /tasks/<id>/complete` → 200 with the task, `completed: true`, `completed_at` set (archived). Idempotent (completing again keeps the original `completed_at`). For a recurring task the response also has `next_task`, created once (D-20, D-28). Unknown id → 404.
 
 **FR-4a (P1) Undo complete** `PUT /tasks/<id>/incomplete` → 200, `completed: false`, `completed_at: null` (unarchived). Idempotent. Unknown id → 404.
 
 **FR-5 (P0) Delete task** `DELETE /tasks/<id>` → 204; unknown id → 404.
 
-**FR-5a (P1) Update task** `PATCH /tasks/<id>` with any subset of `title`, `description`, `important`, `due_date`, `recurrence` (send `null` to clear the due date). Same validation as create. Empty body or no known fields → `400 validation_error`. 200 with the updated task. Completion is not patchable here; it keeps its own routes so the brief's `/complete` stays the single way in.
+**FR-5a (P1) Update task** `PATCH /tasks/<id>` with any subset of `title`, `description`, `important`, `due_date`, `recurrence`, `custom` (send `null` to clear the due date; changing `due_date` here also moves `scheduled_date`). Same validation as create. Empty body or no known fields → `400 validation_error`. 200 with the updated task. Completion is not patchable here; it keeps its own routes so the brief's `/complete` stays the single way in.
 
-**FR-5b (P1) Snooze.** Snooze moves `due_date` (decision D-17). The UI offers **Tomorrow**, **Next week** (next Monday), and **Pick a date**; each sends `PATCH /tasks/<id>` with `{"due_date": "<date>"}` computed in the user's local time zone.
+**FR-5b (P1) Snooze.** `PUT /tasks/<id>/snooze` with `{"due_date": "<date>"}` moves only this occurrence's `due_date`; `scheduled_date` stays, so a recurring series keeps its schedule (D-17, D-28). The UI offers **Tomorrow**, **Next week** (next Monday), and **Pick a date**, computed in the user's local time zone. Missing/invalid date → 400; unknown id → 404.
 
-**FR-6 (P0/P1) Stats** `GET /tasks/stats` (optional `?today=`)
+**FR-6 (P0/P1) Stats** `GET /tasks/stats` (optional `?today=`, and the same date range as FR-2: `date_field`, `date_from`, `date_to`, `utc_offset`; with none, all-time as the brief expects)
 - 200 with the brief's three fields unchanged at the top level, plus `overdue` and an important / not important breakdown:
 
 ```json
@@ -145,6 +160,8 @@ Requirement priority: **P0** = required by the brief, **P1** = Jordan's added re
 **FR-8 (P0) Error shape.** Unchanged: every error is `{"error": {"code", "message", "field"?}}`; codes `invalid_json`, `validation_error`, `not_found`, `method_not_allowed`, `payload_too_large`, `unsupported_media_type`, `internal_error`.
 
 **FR-9 (P1) CORS** for the UI origin, now including `PATCH`.
+
+**FR-9a Routes in total (10):** `GET /health`, `GET/POST /tasks`, `GET /tasks/stats`, `GET/PATCH /tasks/<id>`, `PUT /tasks/<id>/snooze`, `PUT /tasks/<id>/complete`, `PUT /tasks/<id>/incomplete`, `DELETE /tasks/<id>`.
 
 ### 3.3 Frontend (http://localhost:3000)
 
