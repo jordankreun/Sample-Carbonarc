@@ -51,7 +51,7 @@
     ]
   },
   "env": {
-    "AWS_AIDLC_DEFAULT_SCOPE": "classic"
+    "AWS_AIDLC_DEFAULT_SCOPE": "poc"
   },
   "hooks": {
     "PreToolUse": [

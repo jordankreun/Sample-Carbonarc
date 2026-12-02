@@ -51,6 +51,7 @@
 ## Scope Overrides
 
 <!-- Custom scope rules for this project. -->
+- Default scope is `poc` (2-hour time-boxed exercise). Use another scope only when the human asks for one, or when the task explicitly requires a deployment (then propose `express` and say why). (decided 2026-12-02)
 
 ## Forbidden
 
