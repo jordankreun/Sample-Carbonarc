@@ -50,6 +50,6 @@ jobs:
           curl -fsS -X PUT localhost:5000/tasks/1/complete
           curl -fsS localhost:5000/tasks/stats
           curl -fsS -o /dev/null -w "%{http_code}\n" -X DELETE localhost:5000/tasks/1 | grep 204
-          curl -fsS --retry 10 --retry-connrefused --retry-delay 2 -o /dev/null localhost:3000
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 2 -o /dev/null localhost:3000
       - if: always()
         run: docker compose logs
